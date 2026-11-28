@@ -3,3 +3,6 @@ node_modules
 .env
 
 /src/generated/prisma
+
+# Pedidos de adiamento de chegada (dados de execucao)
+/data/

@@ -48,7 +48,7 @@ href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
     <div class="rail-titulo">
         <p>Sua conta</p>
         <h1>Minhas Reservas</h1>
-        <span>Acompanhe o tempo, prorrogue ou confirme sua chegada no pátio.</span>
+        <span>Acompanhe o tempo, adie sua chegada ou confirme sua presença no pátio.</span>
     </div>
 
 
@@ -58,7 +58,7 @@ href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
 
         <button class="extend" id="prorrogar">
             <i class="fa-solid fa-clock-rotate-left"></i>
-            Solicitar prorrogação
+            Adiar minha chegada
         </button>
 
     </div>
@@ -610,17 +610,17 @@ href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
     const regras = [
 
         {
-            re:/prorrogada/i,
+            re:/pedido de adiamento enviado/i,
             t:"sucesso",
-            tit:"Reserva prorrogada",
-            txt:"Sua saída prevista foi adiada em 1 hora."
+            tit:"Pedido enviado",
+            txt:"O pátio vai analisar o adiamento da sua chegada. Sua reserva continua como está até a aprovação."
         },
 
         {
-            re:/já usou a prorrogação/i,
+            re:/pedido de adiamento cancelado/i,
             t:"aviso",
-            tit:"Prorrogação já usada",
-            txt:"Cada reserva pode ser prorrogada uma vez só."
+            tit:"Pedido cancelado",
+            txt:"Sua reserva continua no horário original."
         },
 
         {
@@ -633,7 +633,7 @@ href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
         {
             re:/nenhuma reserva em andamento/i,
             t:"aviso",
-            tit:"Nada para prorrogar",
+            tit:"Nada em andamento",
             txt:"Você não tem reserva em andamento no momento."
         },
 
@@ -652,12 +652,6 @@ href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
         },
 
         {
-            re:/não foi possível prorrogar/i,
-            t:"perigo",
-            tit:"Não deu para prorrogar"
-        },
-
-        {
             re:/não foi possível cancelar/i,
             t:"perigo",
             tit:"Não deu para cancelar"
@@ -673,12 +667,18 @@ href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
     ];
 
 
-    window.alert = function(msg){
+    // alert(msg) usa as regras acima; alert(msg, { tom, titulo }) mostra o texto
+    // da mensagem com o tom e o título escolhidos
+    window.alert = function(msg, extra){
 
         const r =
-            regras.find(
-                x => x.re.test(String(msg))
-            ) || {};
+            extra
+                ? { t: extra.tom, tit: extra.titulo }
+                : (
+                    regras.find(
+                        x => x.re.test(String(msg))
+                    ) || {}
+                  );
 
 
         const tom =
@@ -1120,56 +1120,6 @@ function distanciaDoHorario(item){
 
 
 // =====================================================
-// PRORROGAÇÃO ÚNICA
-// Cada reserva só pode ser prorrogada uma vez.
-// O controle fica guardado no navegador.
-// =====================================================
-
-
-function listaProrrogadas(){
-
-    return JSON.parse(
-        localStorage.getItem(
-            "prorrogacoesUsadas"
-        ) || "[]"
-    );
-
-}
-
-
-
-function jaProrrogou(idReservaCli){
-
-    return listaProrrogadas()
-        .includes(idReservaCli);
-
-}
-
-
-
-function marcarProrrogada(idReservaCli){
-
-    const usadas =
-        listaProrrogadas();
-
-
-    if(!usadas.includes(idReservaCli)){
-
-        usadas.push(idReservaCli);
-
-
-        localStorage.setItem(
-            "prorrogacoesUsadas",
-            JSON.stringify(usadas)
-        );
-
-    }
-
-}
-
-
-
-// =====================================================
 // REEMBOLSOS
 // =====================================================
 
@@ -1292,6 +1242,8 @@ async function carregarReservas(){
 
         await carregarReembolsos();
 
+        await carregarPedidosAdiamento();
+
 
         render();
 
@@ -1402,8 +1354,6 @@ function render(){
             privilegiada;
 
 
-        const usou =
-            jaProrrogou(item.id);
 
 
         /*
@@ -1538,6 +1488,8 @@ function render(){
 
             ${htmlFaixaChegada(item)}
 
+            ${htmlAdiamento(item)}
+
 
             ${
                 Cobranca.aguardandoChegada(reserva.status) &&
@@ -1591,9 +1543,10 @@ function render(){
      * Depois de desenhar os cards,
      * inicia o cronômetro novamente.
      *
-     * Isso é importante porque, depois da
-     * prorrogação, a nova hora de saída
-     * já estará dentro de reservas.
+     * Isso é importante porque, depois que o
+     * pátio aprova o adiamento da chegada, a
+     * nova chegada e a nova saída já estarão
+     * dentro de reservas.
      */
 
     iniciarTimer();
@@ -1976,10 +1929,10 @@ function iniciarTimer(){
          * Acabou o tempo contratado: conta a
          * tolerância gratuita para sair.
          *
-         * Como a hora de saída foi aumentada
-         * em 1 hora na prorrogação, este mesmo
-         * cronômetro automaticamente passa a
-         * contar até o novo horário.
+         * Se a chegada foi adiada (e aprovada),
+         * a chegada e a saída já vêm deslocadas
+         * do servidor: este mesmo cronômetro
+         * conta até o novo horário.
          */
 
         const emTolerancia =
@@ -2194,252 +2147,613 @@ function confirmarPresenca(idReservaCli){
 
 
 // =====================================================
-// PRORROGAR
-// Soma exatamente 1 hora na saída prevista.
-// Só pode ser usada uma vez por reserva.
+// ADIAR A CHEGADA
+//
+// O cliente pede para chegar mais tarde: a reserva inteira
+// se desloca para frente e a duração contratada continua a
+// mesma (a saída é recalculada). Quem aprova é o pátio; até lá
+// a reserva fica exatamente como está. O servidor confere a
+// vaga, o estado da reserva e guarda o histórico.
 // =====================================================
 
 
-async function prorrogar(idReservaCli){
-
-    const reservaCli =
-        reservas.find(
-            item =>
-                item.id ===
-                idReservaCli
-        );
+let pedidosAdiamento = [];
 
 
-    if(!reservaCli)
-        return;
+function escaparHtml(texto){
+
+    return String(texto == null ? "" : texto)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+
+}
 
 
+function diaMes(texto){
 
-    if(jaProrrogou(idReservaCli)){
+    const data = new Date(texto);
 
-        alert(
-            "Você já usou a prorrogação dessa reserva."
-        );
+    return `${formatar(data.getDate())}/${formatar(data.getMonth() + 1)} ` +
+           `${formatar(data.getHours())}:${formatar(data.getMinutes())}`;
 
-
-        return;
-
-    }
+}
 
 
-    // depois do fim do tempo contratado só resta finalizar
-    if(Cobranca.fasePrazo(reservaCli).vencido){
+function textoMinutos(min){
 
-        alert(
-            "O tempo contratado já terminou. Finalize a utilização."
-        );
+    const h = Math.floor(min / 60);
 
+    const m = min % 60;
 
-        return;
+    if(h === 0) return "+" + m + " min";
 
-    }
+    return m === 0
+        ? "+" + h + " h"
+        : "+" + h + " h " + m + " min";
 
-
-
-    const ok =
-        await confirmar({
-
-            tom:"azul",
-
-            titulo:
-                "Prorrogar por 1 hora?",
-
-            texto:
-                "Atenção: cada reserva pode " +
-                "ser prorrogada uma única vez. " +
-                "A saída prevista será adiada " +
-                "em uma hora.",
-
-            nao:
-                "Agora não",
-
-            sim:
-                "Prorrogar"
-
-        });
+}
 
 
-
-    if(!ok)
-        return;
-
-
-
-    /*
-     * =================================================
-     * NOVA SAÍDA
-     *
-     * Pega a hora de saída atual e adiciona
-     * exatamente 1 hora.
-     * =================================================
-     */
-
-    const novaSaida =
-        new Date(
-            reservaCli.horaSaida ||
-            reservaCli.hora
-        );
-
-
-    novaSaida.setHours(
-        novaSaida.getHours() + 1
-    );
-
-
+async function carregarPedidosAdiamento(){
 
     try {
 
-        /*
-         * Envia a nova hora para o backend.
-         */
+        const resposta = await fetch(api + "/prorrogacao");
 
-        const resposta =
-            await fetch(
-                api +
-                "/reservacli/" +
-                idReservaCli,
-                {
+        const lista = await resposta.json();
 
-                    method:"PUT",
-
-                    headers:{
-                        "Content-Type":
-                            "application/json"
-                    },
-
-                    body:JSON.stringify({
-
-                        data:
-                            reservaCli.data,
-
-                        hora:
-                            reservaCli.hora,
-
-                        /*
-                         * A nova saída contém
-                         * a hora original + 1 hora.
-                         */
-
-                        horaSaida:
-                            novaSaida.toISOString(),
-
-                        fk_idCliente:
-                            reservaCli.fk_idCliente,
-
-                        fk_idReserva:
-                            reservaCli.fk_idReserva,
-
-                        fk_idCarro:
-                            reservaCli.fk_idCarro
-
-                    })
-
-                }
-            );
-
-
-
-        const retorno =
-            await resposta.json();
-
-
-
-        if(!resposta.ok){
-
-            throw new Error(
-                retorno.erro ||
-                "Erro ao prorrogar a reserva"
-            );
-
-        }
-
-
-
-        /*
-         * =================================================
-         * ATUALIZA IMEDIATAMENTE O OBJETO LOCAL
-         *
-         * Isso faz com que o cronômetro já passe
-         * a utilizar a nova saída sem precisar
-         * esperar outra busca no servidor.
-         * =================================================
-         */
-
-        reservaCli.horaSaida =
-            novaSaida.toISOString();
-
-
-
-        /*
-         * Marca que esta reserva já utilizou
-         * a única prorrogação permitida.
-         */
-
-        marcarProrrogada(
-            idReservaCli
-        );
-
-
-
-        /*
-         * Mostra a confirmação para o usuário.
-         */
-
-        alert(
-            "Reserva prorrogada por mais 1 hora!"
-        );
-
-
-
-        /*
-         * =================================================
-         * REDESENHA A TELA
-         *
-         * O render():
-         *
-         * 1. mostra "Prorrogação realizada";
-         * 2. muda o botão;
-         * 3. atualiza a saída prevista;
-         * 4. chama iniciarTimer();
-         *
-         * Portanto o cronômetro começa a contar
-         * usando a nova hora de saída.
-         * =================================================
-         */
-
-        render();
-
-
-
-        /*
-         * Atualiza também o botão da lateral.
-         */
-
-        atualizarBotaoProrrogar();
-
-
+        pedidosAdiamento = resposta.ok && Array.isArray(lista)
+            ? lista
+            : [];
 
     } catch(error){
 
-        alert(
-            error.message ||
-            "Não foi possível prorrogar a reserva."
-        );
+        pedidosAdiamento = [];
 
     }
 
 }
 
 
+// mais recentes primeiro (o servidor já ordena assim)
+function pedidosDaReserva(idReservaCli){
+
+    return pedidosAdiamento.filter(
+        p => p.fk_reservacli === idReservaCli
+    );
+
+}
+
+
+function pedidoPendente(idReservaCli){
+
+    return pedidosDaReserva(idReservaCli)
+        .find(p => p.status === "Pendente") || null;
+
+}
+
+
+function pedidoAprovado(idReservaCli){
+
+    return pedidosDaReserva(idReservaCli)
+        .find(p => p.status === "Aprovada") || null;
+
+}
+
+
+// só antes de chegar: reserva aguardando, sem entrada e com a hora no futuro
+function podeAdiar(item){
+
+    return item.reserva.status === "Reservada" &&
+           !item.entradaEm &&
+           new Date(item.hora).getTime() > Cobranca.agora().getTime();
+
+}
+
+
+// aviso dentro do card: pedido aguardando, aprovado ou recusado
+function htmlAdiamento(item){
+
+    if(!estaAtiva(item)) return "";
+
+    const pedidos = pedidosDaReserva(item.id);
+
+    const pendente = pedidos.find(p => p.status === "Pendente");
+
+    if(pendente){
+
+        return `
+
+            <div class="faixa-adiar">
+
+                <i class="fa-solid fa-hourglass-half"></i>
+
+                <div>
+
+                    <strong>Adiamento da chegada aguardando aprovação</strong>
+
+                    <span class="de-para">
+                        Chegada: ${diaMes(pendente.horaOriginal)} → <b>${diaMes(pendente.novaHora)}</b>
+                    </span>
+
+                    <span class="de-para">
+                        Saída: ${diaMes(pendente.saidaOriginal)} → <b>${diaMes(pendente.novaSaida)}</b>
+                        (mesma duração)
+                    </span>
+
+                    <span>
+                        Sua reserva continua no horário original até o pátio aprovar.
+                    </span>
+
+                    <button
+                        type="button"
+                        class="cancelar-pedido"
+                        onclick="cancelarPedidoAdiamento('${pendente.id}')">
+                        Cancelar pedido
+                    </button>
+
+                </div>
+
+            </div>
+
+        `;
+
+    }
+
+
+    const aprovado = pedidos.find(p => p.status === "Aprovada");
+
+    if(aprovado){
+
+        return `
+
+            <div class="faixa-adiar aprovado">
+
+                <i class="fa-solid fa-circle-check"></i>
+
+                <div>
+
+                    <strong>Chegada adiada</strong>
+
+                    <span class="de-para">
+                        Chegada: ${diaMes(aprovado.horaOriginal)} → <b>${diaMes(aprovado.novaHora)}</b>
+                    </span>
+
+                    <span class="de-para">
+                        Saída: ${diaMes(aprovado.saidaOriginal)} → <b>${diaMes(aprovado.novaSaida)}</b>
+                    </span>
+
+                </div>
+
+            </div>
+
+        `;
+
+    }
+
+
+    const ultimo = pedidos[0];
+
+    if(
+        ultimo &&
+        ultimo.status === "Recusada" &&
+        Cobranca.aguardandoChegada(item.reserva.status)
+    ){
+
+        return `
+
+            <div class="faixa-adiar recusado">
+
+                <i class="fa-solid fa-circle-xmark"></i>
+
+                <div>
+
+                    <strong>Pedido de adiamento recusado</strong>
+
+                    <span class="de-para">
+                        Você pediu para chegar às ${diaMes(ultimo.novaHora)}.
+                        Sua reserva continua em ${diaMes(item.hora)}.
+                    </span>
+
+                    <span class="motivo-recusa">
+                        Motivo: ${escaparHtml(ultimo.justificativa)}
+                    </span>
+
+                    <span>Você pode pedir outro horário.</span>
+
+                </div>
+
+            </div>
+
+        `;
+
+    }
+
+    return "";
+
+}
+
+
+// janela: escolher a nova chegada (a saída aparece já calculada)
+function escolherNovaChegada(dados){
+
+    return new Promise(function(resolver){
+
+        const fundo = document.createElement("div");
+
+        fundo.className = "vc-fundo";
+
+        fundo.style.setProperty("--c", "#6fb4ff");
+
+        fundo.style.setProperty("--f", "rgba(111,180,255,.13)");
+
+        fundo.innerHTML = `
+            <div
+                class="vc-modal adiar-modal"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="adTit">
+
+                <div class="vc-simbolo" aria-hidden="true">
+                    <i class="fa-solid fa-clock"></i>
+                </div>
+
+                <h3 id="adTit">Adiar minha chegada</h3>
+
+                <p>
+                    Você vai chegar mais tarde. A reserva inteira se desloca
+                    para frente e a duração contratada continua a mesma.
+                    O pátio precisa aprovar o pedido.
+                </p>
+
+                <div class="adiar-atual">
+
+                    <div>
+                        <small>Chegada atual</small>
+                        <b data-atual-chegada></b>
+                    </div>
+
+                    <div>
+                        <small>Saída atual</small>
+                        <b data-atual-saida></b>
+                    </div>
+
+                </div>
+
+                <p class="adiar-pergunta" id="adPergunta">
+                    Escolha a nova chegada
+                </p>
+
+                <div
+                    class="adiar-lista"
+                    role="radiogroup"
+                    aria-labelledby="adPergunta">
+                </div>
+
+                <div class="adiar-previa" hidden></div>
+
+                <div class="vc-botoes">
+
+                    <button class="vc-nao" type="button">
+                        Voltar
+                    </button>
+
+                    <button class="vc-sim" type="button" disabled>
+                        Enviar pedido
+                    </button>
+
+                </div>
+
+            </div>`;
+
+
+        fundo.querySelector("[data-atual-chegada]").textContent =
+            mostrarDataHora(dados.horaAtual);
+
+        fundo.querySelector("[data-atual-saida]").textContent =
+            mostrarDataHora(dados.saidaAtual);
+
+
+        const duracaoMin = Math.round(
+            (new Date(dados.saidaAtual) - new Date(dados.horaAtual)) / 60000
+        );
+
+        const lista = fundo.querySelector(".adiar-lista");
+
+        const previa = fundo.querySelector(".adiar-previa");
+
+        const naoBtn = fundo.querySelector(".vc-nao");
+
+        const simBtn = fundo.querySelector(".vc-sim");
+
+        let escolhida = null;
+
+
+        dados.opcoes.forEach(function(op){
+
+            const botao = document.createElement("button");
+
+            botao.type = "button";
+
+            botao.className = "adiar-opcao";
+
+            botao.setAttribute("role", "radio");
+
+            botao.setAttribute("aria-checked", "false");
+
+            botao.disabled = !op.disponivel;
+
+
+            const quanto = document.createElement("span");
+
+            quanto.className = "quanto";
+
+            quanto.textContent = textoMinutos(op.minutos);
+
+
+            const quando = document.createElement("span");
+
+            quando.className = "quando";
+
+            quando.textContent = "Chegar às " + diaMes(op.novaHora);
+
+
+            const detalhe = document.createElement("small");
+
+            if(op.disponivel){
+
+                detalhe.textContent = "Saída às " + diaMes(op.novaSaida);
+
+            } else {
+
+                detalhe.className = "indisponivel";
+
+                detalhe.textContent = "Indisponível: " + op.motivo;
+
+            }
+
+            quando.appendChild(detalhe);
+
+            botao.appendChild(quanto);
+
+            botao.appendChild(quando);
+
+
+            botao.onclick = function(){
+
+                escolhida = op;
+
+                lista.querySelectorAll(".adiar-opcao").forEach(function(b){
+
+                    b.classList.remove("escolhida");
+
+                    b.setAttribute("aria-checked", "false");
+
+                });
+
+                botao.classList.add("escolhida");
+
+                botao.setAttribute("aria-checked", "true");
+
+                previa.hidden = false;
+
+                previa.innerHTML =
+                    "<small>Novo horário</small>" +
+                    "Você chega em <b>" + mostrarDataHora(op.novaHora) + "</b> e sai em <b>" +
+                    mostrarDataHora(op.novaSaida) + "</b>. " +
+                    "A duração de " + Cobranca.mostrarDuracao(duracaoMin) + " é mantida.";
+
+                simBtn.disabled = false;
+
+            };
+
+            lista.appendChild(botao);
+
+        });
+
+
+        const focoAnterior = document.activeElement;
+
+        document.body.appendChild(fundo);
+
+        requestAnimationFrame(() => fundo.classList.add("on"));
+
+        const primeira = lista.querySelector(".adiar-opcao:not(:disabled)");
+
+        (primeira || naoBtn).focus();
+
+
+        function fechar(valor){
+
+            fundo.classList.remove("on");
+
+            setTimeout(() => fundo.remove(), 200);
+
+            document.removeEventListener("keydown", tecla);
+
+            if(focoAnterior && focoAnterior.focus){
+                focoAnterior.focus();
+            }
+
+            resolver(valor);
+
+        }
+
+
+        function tecla(e){
+
+            if(e.key === "Escape") fechar(null);
+
+        }
+
+
+        document.addEventListener("keydown", tecla);
+
+        naoBtn.onclick = () => fechar(null);
+
+        simBtn.onclick = () => escolhida && fechar(escolhida);
+
+        fundo.onclick = (e) => {
+
+            if(e.target === fundo) fechar(null);
+
+        };
+
+    });
+
+}
+
+
+async function adiarChegada(idReservaCli){
+
+    let dados;
+
+    try {
+
+        const resposta = await fetch(
+            api + "/prorrogacao/opcoes/" + encodeURIComponent(idReservaCli)
+        );
+
+        dados = await resposta.json();
+
+        if(!resposta.ok){
+
+            throw new Error(dados.erro || "Não foi possível ver os horários.");
+
+        }
+
+    } catch(error){
+
+        alert(
+            error.message === "Failed to fetch"
+                ? "Não foi possível falar com o servidor. Confira se o back-end está rodando em localhost:3333."
+                : error.message,
+            { tom:"perigo", titulo:"Não deu para adiar" }
+        );
+
+        return;
+
+    }
+
+
+    if(!dados.elegivel){
+
+        alert(
+            dados.motivo,
+            { tom:"aviso", titulo:"Adiamento indisponível" }
+        );
+
+        return;
+
+    }
+
+
+    const escolha = await escolherNovaChegada(dados);
+
+    if(!escolha) return;
+
+
+    try {
+
+        const resposta = await fetch(
+            api + "/prorrogacao",
+            {
+                method:"POST",
+
+                headers:{
+                    "Content-Type":"application/json"
+                },
+
+                body:JSON.stringify({
+                    fk_reservacli: idReservaCli,
+                    novaHora:      escolha.novaHora
+                })
+            }
+        );
+
+        const retorno = await resposta.json();
+
+        if(!resposta.ok){
+
+            throw new Error(retorno.erro || "Não foi possível enviar o pedido.");
+
+        }
+
+        alert("Pedido de adiamento enviado.");
+
+    } catch(error){
+
+        alert(
+            error.message,
+            { tom:"perigo", titulo:"Não deu para adiar" }
+        );
+
+    }
+
+
+    await carregarReservas();
+
+}
+
+
+async function cancelarPedidoAdiamento(idPedido){
+
+    const ok = await confirmar({
+
+        tom:"aviso",
+
+        titulo:"Cancelar o pedido de adiamento?",
+
+        texto:
+            "Sua reserva continua no horário original. " +
+            "Depois você poderá fazer um novo pedido.",
+
+        nao:"Manter pedido",
+
+        sim:"Cancelar pedido"
+
+    });
+
+    if(!ok) return;
+
+
+    try {
+
+        const resposta = await fetch(
+            api + "/prorrogacao/" + encodeURIComponent(idPedido) + "/cancelar",
+            { method:"POST" }
+        );
+
+        const retorno = await resposta.json();
+
+        if(!resposta.ok){
+
+            throw new Error(retorno.erro || "Não foi possível cancelar o pedido.");
+
+        }
+
+        alert("Pedido de adiamento cancelado.");
+
+    } catch(error){
+
+        alert(
+            error.message,
+            { tom:"perigo", titulo:"Não deu para cancelar" }
+        );
+
+    }
+
+
+    await carregarReservas();
+
+}
+
 
 // =====================================================
-// BOTÃO DE PRORROGAR DA COLUNA DA ESQUERDA
-// Ele age sobre a reserva que está em andamento.
+// BOTÃO "ADIAR MINHA CHEGADA" DA COLUNA DA ESQUERDA
+// Age sobre a reserva que está aguardando a chegada.
 // =====================================================
 
 
@@ -2457,7 +2771,8 @@ btnProrrogar.addEventListener(
     if(!ativa){
 
         alert(
-            "Você não tem nenhuma reserva em andamento para prorrogar."
+            "Você não tem nenhuma reserva para adiar.",
+            { tom:"aviso", titulo:"Nada para adiar" }
         );
 
 
@@ -2466,31 +2781,11 @@ btnProrrogar.addEventListener(
     }
 
 
-
-    if(jaProrrogou(ativa.id)){
-
-        alert(
-            "Você já usou a prorrogação dessa reserva."
-        );
-
-
-        return;
-
-    }
-
-
-
-    prorrogar(
+    adiarChegada(
         ativa.id
     );
 
 });
-
-
-
-// =====================================================
-// ATUALIZA BOTÃO DE PRORROGAR
-// =====================================================
 
 
 function atualizarBotaoProrrogar(){
@@ -2511,6 +2806,7 @@ function atualizarBotaoProrrogar(){
         document.querySelector(".rail-acoes");
 
 
+    // quem já entrou na vaga não altera a chegada
     if(blocoAcoes){
 
         blocoAcoes.hidden = vagaOcupada;
@@ -2525,11 +2821,48 @@ function atualizarBotaoProrrogar(){
     }
 
 
-    const pode =
-        Boolean(ativa) &&
-        !jaProrrogou(
-            ativa.id
-        );
+    let texto  = "Adiar minha chegada";
+
+    let icone  = "fa-clock-rotate-left";
+
+    let pode   = false;
+
+    let dica   = "";
+
+
+    if(!ativa){
+
+        dica = "Você não tem reserva aguardando a chegada.";
+
+    } else if(pedidoPendente(ativa.id)){
+
+        texto = "Pedido aguardando aprovação";
+
+        icone = "fa-hourglass-half";
+
+        dica  = "O pátio ainda vai responder o seu pedido.";
+
+    } else if(pedidoAprovado(ativa.id)){
+
+        texto = "Chegada já adiada";
+
+        icone = "fa-check";
+
+        dica  = "Cada reserva pode ser adiada uma única vez.";
+
+    } else if(!podeAdiar(ativa)){
+
+        texto = "Adiamento indisponível";
+
+        icone = "fa-ban";
+
+        dica  = "Só é possível adiar antes do horário de chegada.";
+
+    } else {
+
+        pode = true;
+
+    }
 
 
     btnProrrogar.disabled =
@@ -2548,24 +2881,13 @@ function atualizarBotaoProrrogar(){
             : "not-allowed";
 
 
+    btnProrrogar.title = dica;
 
-    btnProrrogar.innerHTML =
-        (
-            ativa &&
-            jaProrrogou(
-                ativa.id
-            )
-        )
 
-        ? `
-            <i class="fa-solid fa-check"></i>
-            Prorrogação já usada
-          `
-
-        : `
-            <i class="fa-solid fa-clock-rotate-left"></i>
-            Solicitar prorrogação
-          `;
+    btnProrrogar.innerHTML = `
+        <i class="fa-solid ${icone}"></i>
+        ${texto}
+    `;
 
 }
 

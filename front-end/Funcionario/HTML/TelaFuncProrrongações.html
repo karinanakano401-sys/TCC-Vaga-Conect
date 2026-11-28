@@ -82,7 +82,7 @@
 
                 <div>
                     <h1>Prorrogações</h1>
-                    <p>Pedidos de mais tempo feitos pelos clientes</p>
+                    <p>Pedidos de adiamento da chegada feitos pelos clientes. Aprovar desloca a reserva inteira e mantém a duração.</p>
                 </div>
 
                 <button class="primary-button" id="btnAtualizar">
@@ -108,7 +108,7 @@
                 <div class="card">
                     <span>Aprovadas hoje</span>
                     <h2 id="totalAprovadas">0</h2>
-                    <p>Tempo liberado no pátio</p>
+                    <p>Chegadas adiadas</p>
                 </div>
 
                 <div class="card">
@@ -118,9 +118,9 @@
                 </div>
 
                 <div class="card">
-                    <span>Horas solicitadas</span>
+                    <span>Adiamento pedido</span>
                     <h2 id="totalHoras">0h</h2>
-                    <p>Somando os pedidos pendentes</p>
+                    <p>Soma dos pedidos pendentes</p>
                 </div>
 
             </div>
@@ -142,6 +142,7 @@
                             <option value="">Todos</option>
                             <option value="Aprovada">Aprovadas</option>
                             <option value="Recusada">Recusadas</option>
+                            <option value="Cancelada">Canceladas pelo cliente</option>
                         </select>
                     </label>
 
@@ -162,9 +163,10 @@
                                 <th>Pedido</th>
                                 <th>Cliente</th>
                                 <th>Vaga</th>
-                                <th>Saída atual</th>
-                                <th>Tempo pedido</th>
-                                <th>Nova saída</th>
+                                <th>Chegada (atual → nova)</th>
+                                <th>Saída (atual → nova)</th>
+                                <th>Duração</th>
+                                <th>Conflito</th>
                                 <th>Status</th>
                                 <th class="actions-title">Ações</th>
                             </tr>
@@ -193,7 +195,8 @@
     <script src="../../Base/JS/sessao.js"></script>
     <script src="../../Base/JS/auth.js"></script>
     <script src="../../Base/JS/avatar.js"></script>
-    <script src="../JS/TelaFuncProrrogacoes.js"></script>
+    <script>window.PERFIL_PRORROGACOES = "funcionario";</script>
+    <script src="../../Administrador/JS/TelaFuncProrrogacoes.js"></script>
 
     <!-- =====================================================
      COLE ISTO NO FIM DO SEU HTML DE PRORROGAÇÕES,

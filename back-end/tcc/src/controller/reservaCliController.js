@@ -142,12 +142,17 @@ router.get('/:id', donoOuEquipeDaReserva, async (req, res) => {
 })
 
 
-// Equipe: ajusta a reserva. Cliente (dono): só prorroga a saída (até 1 hora por vez).
+// Só a equipe ajusta a reserva direto. O cliente pede o adiamento da chegada
+// em POST /prorrogacao e o pátio aprova.
 router.put('/:id', donoOuEquipeDaReserva, async (req, res) => {
   try {
-    const reservaCli = ehEquipe(req.auth)
-      ? await reservaCliService.atualizarReservaCli(req.params.id, req.body)
-      : await reservaCliService.prorrogarComoCliente(req.params.id, req.body)
+    if (!ehEquipe(req.auth)) {
+      return res.status(403).json({
+        erro: 'Para adiar a chegada, envie um pedido de adiamento. O pátio precisa aprovar.'
+      })
+    }
+
+    const reservaCli = await reservaCliService.atualizarReservaCli(req.params.id, req.body)
 
     res.status(200).json(reservaCli)
   } catch (error) {

@@ -116,6 +116,41 @@ export async function buscarReservaCliPorId(id) {
 }
 
 
+// Confere se o período [inicio, fim] cabe na agenda da vaga da reserva `atual`
+// (lança 409 se invadir a janela de outra reserva). Regra única, usada por quem
+// ajusta a reserva e pelo adiamento de chegada. Precisa rodar dentro de uma
+// transação, com a linha da vaga já travada (FOR UPDATE).
+export async function conferirPeriodoNaVaga(tx, atual, inicio, fim) {
+  const vagaId = atual.reserva.fk_vaga
+
+  // limite de 24 h de ocupação: prorrogar não pode passar disso
+  // (reservas antigas já maiores só não podem crescer mais)
+  const novaDuracao = fim.getTime() - inicio.getTime()
+  const duracaoAtual = new Date(atual.horaSaida).getTime() - new Date(atual.hora).getTime()
+
+  if (novaDuracao > DURACAO_MAXIMA_MIN * 60000 && novaDuracao > duracaoAtual) {
+    throw erroHttp(400, 'O tempo máximo de utilização de uma reserva é de 24 horas.')
+  }
+
+  const base = { vagaId, ignorarReservaCliId: atual.id }
+
+  let conflito = await buscarConflito(tx, { ...base, inicio, fim })
+
+  if (conflito) {
+    // Reservas criadas antes da margem de 24 h podem já estar "coladas" em outra.
+    // Isso não impede a mudança, mas ela nunca pode invadir o horário real
+    // (nem a tolerância) da outra reserva.
+    const antes = await buscarConflito(tx, { ...base, inicio: atual.hora, fim: atual.horaSaida })
+
+    if (antes && antes.reservaCliId === conflito.reservaCliId) {
+      conflito = await buscarConflito(tx, { ...base, inicio, fim, margemMs: 0 })
+    }
+  }
+
+  if (conflito) throw erroConflito(conflito)
+}
+
+
 export async function atualizarReservaCli(id, dados) {
   const dadosDaAtualizacao = {
     data:         dados.data ? new Date(dados.data) : undefined,
@@ -153,31 +188,7 @@ export async function atualizarReservaCli(id, dados) {
     const fim = new Date(dados.horaSaida || atual.horaSaida)
 
     if (!isNaN(inicio.getTime()) && !isNaN(fim.getTime())) {
-      // limite de 24 h de ocupação: prorrogar não pode passar disso
-      // (reservas antigas já maiores só não podem crescer mais)
-      const novaDuracao = fim.getTime() - inicio.getTime()
-      const duracaoAtual = new Date(atual.horaSaida).getTime() - new Date(atual.hora).getTime()
-
-      if (novaDuracao > DURACAO_MAXIMA_MIN * 60000 && novaDuracao > duracaoAtual) {
-        throw erroHttp(400, 'O tempo máximo de utilização de uma reserva é de 24 horas.')
-      }
-
-      const base = { vagaId, ignorarReservaCliId: id }
-
-      let conflito = await buscarConflito(tx, { ...base, inicio, fim })
-
-      if (conflito) {
-        // Reservas criadas antes da margem de 24 h podem já estar "coladas" em outra.
-        // Isso não impede a prorrogação, mas ela nunca pode invadir o horário real
-        // (nem a tolerância) da outra reserva.
-        const antes = await buscarConflito(tx, { ...base, inicio: atual.hora, fim: atual.horaSaida })
-
-        if (antes && antes.reservaCliId === conflito.reservaCliId) {
-          conflito = await buscarConflito(tx, { ...base, inicio, fim, margemMs: 0 })
-        }
-      }
-
-      if (conflito) throw erroConflito(conflito)
+      await conferirPeriodoNaVaga(tx, atual, inicio, fim)
     }
 
     await tx.reservaCli.update({ where: { id }, data: dadosDaAtualizacao })
@@ -187,39 +198,8 @@ export async function atualizarReservaCli(id, dados) {
 }
 
 
-// Prorrogação feita pelo próprio cliente: só a hora de saída, para depois da atual,
-// em até 1 hora por vez, numa reserva em andamento. Nada mais da reserva muda
-// (cliente, vaga, veículo e entrada ficam como estão); o conflito com outras
-// reservas e o limite de 24 h são conferidos em atualizarReservaCli.
-export async function prorrogarComoCliente(id, dados) {
-  const item = await prismaClient.reservaCli.findUnique({
-    where: { id },
-    include: { reserva: true }
-  })
-
-  if (!item) throw erroHttp(404, 'Reserva de cliente não encontrada')
-
-  if (!STATUS_EM_ANDAMENTO.includes(item.reserva?.status)) {
-    throw erroHttp(409, 'Só é possível prorrogar uma reserva em andamento.')
-  }
-
-  const nova = new Date(dados?.horaSaida)
-  const atual = new Date(item.horaSaida)
-
-  if (!dados?.horaSaida || isNaN(nova.getTime()) || isNaN(atual.getTime())) {
-    throw erroHttp(400, 'Informe a nova hora de saída.')
-  }
-
-  if (nova.getTime() <= atual.getTime()) {
-    throw erroHttp(400, 'A nova saída precisa ser depois da saída atual.')
-  }
-
-  if (nova.getTime() - atual.getTime() > 60 * 60000 + 1000) {
-    throw erroHttp(400, 'Cada prorrogação pode acrescentar no máximo 1 hora.')
-  }
-
-  return atualizarReservaCli(id, { horaSaida: nova.toISOString() })
-}
+// A prorrogação do cliente agora é um ADIAMENTO DA CHEGADA, pedido em
+// prorrogacaoservice.js e aprovado pelo pátio. O cliente não altera a reserva direto.
 
 
 export async function deletarReservaCli(id) {
