@@ -159,6 +159,7 @@
   <script src="../../Base/JS/sessao.js"></script>
   <script src="../../Base/JS/auth.js"></script>
   <script src="../../Base/JS/avatar.js"></script>
+  <script src="../../Base/JS/cobranca.js"></script>
   <script src="../../Base/JS/presenca.js"></script>
   <script>
     const icons = {
@@ -206,6 +207,7 @@
 
     const idReserva = new URLSearchParams(window.location.search).get("id");
     let reservaCli = null;
+    let liberacaoChegada = null;
 
     function cssStatus(status) {
       return String(status || "")
@@ -270,12 +272,32 @@
 
       aplicarStatusNaTela(status);
 
-      // reserva futura: a vaga ainda não é dela, então não há "cliente chegou" antes da hora
-      if (item.agendamento && (item.agendamento.agendada || item.agendamento.aguardandoVaga)) {
-        document.getElementById("btnConfirmar").style.display = "none";
+      if (liberacaoChegada) {
+        liberacaoChegada.cancelar();
+        liberacaoChegada = null;
       }
 
-      if (item.agendamento && item.agendamento.agendada) {
+      if (item.servidorAgora) Cobranca.sincronizar(item.servidorAgora);
+
+      const btnConfirmar = document.getElementById("btnConfirmar");
+      const aguardando = ["Reservada", "Tolerância", "Atraso"].includes(status);
+
+      if (aguardando && item.agendamento && item.agendamento.aguardandoVaga) {
+        btnConfirmar.style.display = "none";
+      } else if (aguardando && Presenca.chegadaLiberada(item)) {
+        btnConfirmar.style.display = "";
+        btnConfirmar.disabled = false;
+        btnConfirmar.textContent = "Cliente chegou";
+      } else if (aguardando) {
+        btnConfirmar.style.display = "";
+        btnConfirmar.disabled = true;
+        btnConfirmar.textContent = Presenca.textoLiberacao(item);
+        liberacaoChegada = Presenca.agendarLiberacao(item, carregar);
+      } else {
+        btnConfirmar.style.display = "none";
+      }
+
+      if (item.agendamento && item.agendamento.agendada && !Presenca.chegadaLiberada(item)) {
         document.getElementById("statusTopo").textContent = "Agendada";
         document.getElementById("statusReserva").textContent = "Agendada";
       }
@@ -313,6 +335,10 @@
 
     document.getElementById("btnConfirmar").addEventListener("click", () => {
       if (!reservaCli) return;
+      if (!Presenca.chegadaLiberada(reservaCli)) {
+        alert(Presenca.textoLiberacao(reservaCli) + " (20 minutos antes do horário agendado).");
+        return;
+      }
       Presenca.modalPatio({
         item: reservaCli,
         aoConfirmar: () => {

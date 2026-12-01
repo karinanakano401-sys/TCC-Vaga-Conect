@@ -3,11 +3,13 @@ import { processarAtrasos, STATUS_AGUARDANDO } from './atrasoservice.js'
 import { situacaoDaOcupacao, STATUS_AGUARDANDO_CHEGADA } from './ocupacaoservice.js'
 import { avisarPresenca } from '../websocket.js'
 import { ehEquipe, erroHttp } from '../auth.js'
+import { janelaDeChegada } from './chegadaservice.js'
 import {
   ativarAgendamentos,
   buscarConflito,
   erroConflito,
   liberarVaga,
+  quemSegura,
   vagaEhDestaReserva,
   validarDuracao,
   validarHorarioEntrada,
@@ -61,9 +63,10 @@ function comCobranca(item) {
   const ocupacao = situacaoDaOcupacao(item)
 
   // agendada = reserva futura (a vaga ainda não é dela);
-  // aguardandoVaga = a hora chegou, mas outro cliente ainda está na vaga
+  // aguardandoVaga = a chegada já foi liberada, mas outro cliente ainda está na vaga
   const aguardando = STATUS_AGUARDANDO.includes(item.reserva?.status)
   const chegou = new Date(item.hora).getTime() <= agora.getTime()
+  const chegada = janelaDeChegada(item, agora)
   const outraDentro = (item.reserva?.vaga?.reservas || []).some(
     (r) => r.status === 'Ativa' && r.id !== item.reserva?.id
   )
@@ -78,9 +81,10 @@ function comCobranca(item) {
     prazo: faseDoPrazo(item, agora),
     agendamento: {
       agendada: aguardando && !chegou,
-      aguardandoVaga: aguardando && chegou && outraDentro,
+      aguardandoVaga: aguardando && chegada.noHorario && outraDentro,
       iniciaEm: new Date(item.hora).toISOString()
     },
+    chegada: { ...chegada, liberada: chegada.liberada && !outraDentro },
     servidorAgora: agora.toISOString()
   }
 }
@@ -113,6 +117,41 @@ export async function buscarReservaCliPorId(id) {
     include: relacoes
   })
   return comCobranca(reservaCli)
+}
+
+
+// Confere se o período [inicio, fim] cabe na agenda da vaga da reserva `atual`
+// (lança 409 se invadir a janela de outra reserva). Regra única, usada por quem
+// ajusta a reserva e pelo adiamento de chegada. Precisa rodar dentro de uma
+// transação, com a linha da vaga já travada (FOR UPDATE).
+export async function conferirPeriodoNaVaga(tx, atual, inicio, fim) {
+  const vagaId = atual.reserva.fk_vaga
+
+  // limite de 24 h de ocupação: prorrogar não pode passar disso
+  // (reservas antigas já maiores só não podem crescer mais)
+  const novaDuracao = fim.getTime() - inicio.getTime()
+  const duracaoAtual = new Date(atual.horaSaida).getTime() - new Date(atual.hora).getTime()
+
+  if (novaDuracao > DURACAO_MAXIMA_MIN * 60000 && novaDuracao > duracaoAtual) {
+    throw erroHttp(400, 'O tempo máximo de utilização de uma reserva é de 24 horas.')
+  }
+
+  const base = { vagaId, ignorarReservaCliId: atual.id }
+
+  let conflito = await buscarConflito(tx, { ...base, inicio, fim })
+
+  if (conflito) {
+    // Reservas criadas antes da margem de 24 h podem já estar "coladas" em outra.
+    // Isso não impede a mudança, mas ela nunca pode invadir o horário real
+    // (nem a tolerância) da outra reserva.
+    const antes = await buscarConflito(tx, { ...base, inicio: atual.hora, fim: atual.horaSaida })
+
+    if (antes && antes.reservaCliId === conflito.reservaCliId) {
+      conflito = await buscarConflito(tx, { ...base, inicio, fim, margemMs: 0 })
+    }
+  }
+
+  if (conflito) throw erroConflito(conflito)
 }
 
 
@@ -153,31 +192,7 @@ export async function atualizarReservaCli(id, dados) {
     const fim = new Date(dados.horaSaida || atual.horaSaida)
 
     if (!isNaN(inicio.getTime()) && !isNaN(fim.getTime())) {
-      // limite de 24 h de ocupação: prorrogar não pode passar disso
-      // (reservas antigas já maiores só não podem crescer mais)
-      const novaDuracao = fim.getTime() - inicio.getTime()
-      const duracaoAtual = new Date(atual.horaSaida).getTime() - new Date(atual.hora).getTime()
-
-      if (novaDuracao > DURACAO_MAXIMA_MIN * 60000 && novaDuracao > duracaoAtual) {
-        throw erroHttp(400, 'O tempo máximo de utilização de uma reserva é de 24 horas.')
-      }
-
-      const base = { vagaId, ignorarReservaCliId: id }
-
-      let conflito = await buscarConflito(tx, { ...base, inicio, fim })
-
-      if (conflito) {
-        // Reservas criadas antes da margem de 24 h podem já estar "coladas" em outra.
-        // Isso não impede a prorrogação, mas ela nunca pode invadir o horário real
-        // (nem a tolerância) da outra reserva.
-        const antes = await buscarConflito(tx, { ...base, inicio: atual.hora, fim: atual.horaSaida })
-
-        if (antes && antes.reservaCliId === conflito.reservaCliId) {
-          conflito = await buscarConflito(tx, { ...base, inicio, fim, margemMs: 0 })
-        }
-      }
-
-      if (conflito) throw erroConflito(conflito)
+      await conferirPeriodoNaVaga(tx, atual, inicio, fim)
     }
 
     await tx.reservaCli.update({ where: { id }, data: dadosDaAtualizacao })
@@ -187,39 +202,8 @@ export async function atualizarReservaCli(id, dados) {
 }
 
 
-// Prorrogação feita pelo próprio cliente: só a hora de saída, para depois da atual,
-// em até 1 hora por vez, numa reserva em andamento. Nada mais da reserva muda
-// (cliente, vaga, veículo e entrada ficam como estão); o conflito com outras
-// reservas e o limite de 24 h são conferidos em atualizarReservaCli.
-export async function prorrogarComoCliente(id, dados) {
-  const item = await prismaClient.reservaCli.findUnique({
-    where: { id },
-    include: { reserva: true }
-  })
-
-  if (!item) throw erroHttp(404, 'Reserva de cliente não encontrada')
-
-  if (!STATUS_EM_ANDAMENTO.includes(item.reserva?.status)) {
-    throw erroHttp(409, 'Só é possível prorrogar uma reserva em andamento.')
-  }
-
-  const nova = new Date(dados?.horaSaida)
-  const atual = new Date(item.horaSaida)
-
-  if (!dados?.horaSaida || isNaN(nova.getTime()) || isNaN(atual.getTime())) {
-    throw erroHttp(400, 'Informe a nova hora de saída.')
-  }
-
-  if (nova.getTime() <= atual.getTime()) {
-    throw erroHttp(400, 'A nova saída precisa ser depois da saída atual.')
-  }
-
-  if (nova.getTime() - atual.getTime() > 60 * 60000 + 1000) {
-    throw erroHttp(400, 'Cada prorrogação pode acrescentar no máximo 1 hora.')
-  }
-
-  return atualizarReservaCli(id, { horaSaida: nova.toISOString() })
-}
+// A prorrogação do cliente agora é um ADIAMENTO DA CHEGADA, pedido em
+// prorrogacaoservice.js e aprovado pelo pátio. O cliente não altera a reserva direto.
 
 
 export async function deletarReservaCli(id) {
@@ -246,21 +230,42 @@ async function codigoLivre() {
 }
 
 
-// A entrada só existe a partir da hora marcada (agendamento futuro não ocupa
-// a vaga) e com a vaga livre para esta reserva (sem outro cliente dentro).
-function conferirChegada(item) {
-  const hora = new Date(item.hora)
+function horarioNoFuso(valor) {
+  return new Date(valor).toLocaleString('pt-BR', {
+    timeZone: 'America/Sao_Paulo',
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit'
+  })
+}
 
-  if (!isNaN(hora.getTime()) && hora.getTime() > Date.now()) {
-    const quando = hora.toLocaleString('pt-BR', {
-      timeZone: 'America/Sao_Paulo',
-      day: '2-digit',
-      month: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit'
-    })
 
-    throw erroHttp(409, `Esta reserva está agendada para ${quando}. A entrada só pode ser confirmada a partir do horário contratado.`)
+// Regra única dos dois lados da chegada ("Cliente chegou" e "Confirmar presença"):
+// reserva aguardando a chegada, a partir de 20 min antes do horário (chegadaservice.js)
+// e com a vaga livre para esta reserva (sem outro cliente dentro).
+function conferirChegada(item, agora = new Date()) {
+  const status = item.reserva?.status
+
+  if (status === 'Cancelada') {
+    throw erroHttp(409, 'Esta reserva foi cancelada. Não é possível registrar a chegada.')
+  }
+
+  if (status === 'Ativa' || item.entradaEm) {
+    throw erroHttp(409, 'A chegada desta reserva já foi registrada.')
+  }
+
+  const janela = janelaDeChegada(item, agora)
+
+  if (!janela.aguardando) {
+    throw erroHttp(409, 'Esta reserva não está aguardando a chegada do cliente.')
+  }
+
+  if (!janela.noHorario) {
+    throw erroHttp(
+      409,
+      `Esta reserva está agendada para ${horarioNoFuso(item.hora)}. A chegada só pode ser registrada a partir de ${horarioNoFuso(janela.liberadaEm)}, ${janela.antecedenciaMin} minutos antes do horário marcado.`
+    )
   }
 
   const outraDentro = (item.reserva?.vaga?.reservas || []).some(
@@ -285,10 +290,6 @@ export async function gerarCodigoPresenca(id) {
     const erro = new Error('Reserva de cliente não encontrada')
     erro.status = 404
     throw erro
-  }
-
-  if (!STATUS_AGUARDANDO.includes(item.reserva?.status)) {
-    throw new Error('Só é possível gerar código para reserva aguardando chegada.')
   }
 
   conferirChegada(item)
@@ -322,10 +323,6 @@ export async function confirmarPresenca(id, codigoDigitado) {
     throw erro
   }
 
-  if (!STATUS_AGUARDANDO.includes(item.reserva?.status)) {
-    throw new Error('Esta reserva não está aguardando confirmação de presença.')
-  }
-
   conferirChegada(item)
 
   if (!item.codigoPresenca) {
@@ -338,23 +335,41 @@ export async function confirmarPresenca(id, codigoDigitado) {
     throw new Error('Código inválido.')
   }
 
+  const vagaId = item.reserva?.vaga?.id
+
   await prismaClient.$transaction(async (tx) => {
-    await tx.reserva.update({
-      where: { id: item.fk_idReserva },
+    if (vagaId) {
+      await tx.$queryRaw`SELECT id FROM "Vaga" WHERE id = ${vagaId} FOR UPDATE`
+
+      // na antecedência a vaga ainda pode estar com outra reserva cuja hora já chegou
+      const dona = await quemSegura(tx, vagaId)
+
+      if (dona && dona !== id) {
+        throw erroHttp(409, 'A vaga ainda está com outro cliente. Aguarde o pátio liberá-la para confirmar a entrada.')
+      }
+    }
+
+    // só uma confirmação vence: o mesmo código não registra a chegada duas vezes
+    const virou = await tx.reserva.updateMany({
+      where: { id: item.fk_idReserva, status: { in: STATUS_AGUARDANDO } },
       data: { status: 'Ativa' }
     })
 
-    if (item.reserva?.vaga?.id) {
+    const usouCodigo = await tx.reservaCli.updateMany({
+      where: { id, codigoPresenca: item.codigoPresenca, entradaEm: null },
+      data: { codigoPresenca: null, entradaEm: new Date() }
+    })
+
+    if (virou.count === 0 || usouCodigo.count === 0) {
+      throw erroHttp(409, 'A chegada desta reserva já foi registrada.')
+    }
+
+    if (vagaId) {
       await tx.vaga.update({
-        where: { id: item.reserva.vaga.id },
+        where: { id: vagaId },
         data: { status: 'Ocupada' }
       })
     }
-
-    await tx.reservaCli.update({
-      where: { id },
-      data: { codigoPresenca: null, entradaEm: new Date() }
-    })
   })
 
   avisarPresenca(id, { tipo: 'presenca-confirmada' })

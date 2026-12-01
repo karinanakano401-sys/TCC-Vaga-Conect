@@ -478,11 +478,123 @@
         });
     }
 
+    // Relógio alinhado ao servidor (Cobranca.sincronizar), se existir
+    function agoraServidor() {
+        if (root.Cobranca && typeof root.Cobranca.agora === "function") {
+            return root.Cobranca.agora();
+        }
+        return new Date();
+    }
+
+    // A API já manda chegada.liberada (20 min antes). Sem o campo, cai no horário exato.
+    function chegadaLiberada(item) {
+        if (!item || !aguardandoChegada(item.reserva && item.reserva.status)) return false;
+        if (item.agendamento && item.agendamento.aguardandoVaga) return false;
+        if (item.chegada) return !!item.chegada.liberada;
+
+        var hora = new Date(item.hora).getTime();
+        return !isNaN(hora) && hora <= agoraServidor().getTime();
+    }
+
+    function horarioLiberacao(item) {
+        if (item && item.chegada && item.chegada.liberadaEm) {
+            return new Date(item.chegada.liberadaEm);
+        }
+        var hora = new Date(item && item.hora);
+        return isNaN(hora.getTime()) ? null : hora;
+    }
+
+    function textoLiberacao(item) {
+        var quando = horarioLiberacao(item);
+        if (!quando) return "Agendada";
+
+        var hh = String(quando.getHours()).padStart(2, "0");
+        var mm = String(quando.getMinutes()).padStart(2, "0");
+        return "Disponível a partir de " + hh + ":" + mm;
+    }
+
+    // Agenda um callback para o instante de liberação, sem recarregar a página.
+    // Usa o relógio do servidor. Devolve { cancelar }.
+    function agendarLiberacao(item, aoLiberar) {
+        var cancelado = false;
+        var timer = null;
+
+        function limpar() {
+            if (timer) clearTimeout(timer);
+            timer = null;
+        }
+
+        function cancelar() {
+            cancelado = true;
+            limpar();
+        }
+
+        if (chegadaLiberada(item)) {
+            if (typeof aoLiberar === "function") {
+                setTimeout(function () {
+                    if (!cancelado) aoLiberar();
+                }, 0);
+            }
+            return { cancelar: cancelar };
+        }
+
+        var liberacao = horarioLiberacao(item);
+        if (!liberacao) return { cancelar: cancelar };
+
+        var espera = liberacao.getTime() - agoraServidor().getTime();
+        if (espera < 0) espera = 0;
+
+        // setTimeout acima de ~24 dias estoura em alguns browsers; aqui a janela é minutos
+        timer = setTimeout(function () {
+            timer = null;
+            if (!cancelado && typeof aoLiberar === "function") aoLiberar();
+        }, Math.min(espera + 50, 2147483647));
+
+        return { cancelar: cancelar };
+    }
+
+    // Para uma lista de reservas: cancela timers antigos e agenda os que ainda faltam.
+    function sincronizarLiberacoes(mapa, itens, aoLiberar) {
+        var ids = new Set();
+
+        (itens || []).forEach(function (item) {
+            if (!item || !item.id) return;
+            if (!aguardandoChegada(item.reserva && item.reserva.status)) return;
+            if (chegadaLiberada(item)) return;
+            if (!horarioLiberacao(item)) return;
+
+            ids.add(item.id);
+
+            if (mapa.has(item.id)) return;
+
+            mapa.set(item.id, agendarLiberacao(item, function () {
+                var conn = mapa.get(item.id);
+                if (conn) conn.cancelar();
+                mapa.delete(item.id);
+                if (typeof aoLiberar === "function") aoLiberar(item.id);
+            }));
+        });
+
+        for (var entrada of [...mapa]) {
+            var id = entrada[0];
+            var conn = entrada[1];
+            if (!ids.has(id)) {
+                conn.cancelar();
+                mapa.delete(id);
+            }
+        }
+    }
+
     root.Presenca = {
         API: API,
         aguardandoChegada: aguardandoChegada,
         podeEstornar: podeEstornar,
         ocupando: ocupando,
+        chegadaLiberada: chegadaLiberada,
+        horarioLiberacao: horarioLiberacao,
+        textoLiberacao: textoLiberacao,
+        agendarLiberacao: agendarLiberacao,
+        sincronizarLiberacoes: sincronizarLiberacoes,
         gerarCodigo: gerarCodigo,
         confirmar: confirmar,
         gerarCodigoSaida: gerarCodigoSaida,

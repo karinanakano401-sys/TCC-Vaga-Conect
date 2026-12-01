@@ -11,6 +11,7 @@
 <title>VagaConnect | Tempo de vaga</title>
 
 <link rel="stylesheet" href="../CSS/TelaCheckoutEncerrar.css">
+<link rel="stylesheet" href="../../Base/CSS/cartao.css">
 
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
 rel="stylesheet">
@@ -141,6 +142,8 @@ rel="stylesheet">
 <script src="../../Base/JS/modal.js"></script>
 <script src="../../Base/JS/cobranca.js"></script>
 <script src="../../Base/JS/auth.js"></script>
+<script src="../../Base/JS/mascaras.js"></script>
+<script src="../../Base/JS/cartao.js"></script>
 <script>
     /* =====================================================
    VagaConnect · Tempo de vaga em uso
@@ -834,6 +837,7 @@ function abrirSaida(){
       + "<h3>Finalizar utilização</h3>"
       + '<p class="vc-saida-texto" style="margin:10px 0 14px;color:#93aec9;line-height:1.5;"></p>'
       + '<div class="vc-saida-pagamento" style="display:flex;gap:8px;margin-bottom:14px;"></div>'
+      + '<div data-area-cartao></div>'
       + (naoPrecisaCodigo
           ? ""
           : '<input data-codigo type="text" inputmode="numeric" maxlength="6" placeholder="Código de saída" '
@@ -847,6 +851,12 @@ function abrirSaida(){
     const texto = fundo.querySelector(".vc-saida-texto");
 
     const caixaPagamento = fundo.querySelector(".vc-saida-pagamento");
+
+    const areaCartao = fundo.querySelector("[data-area-cartao]");
+
+    const formularioCartao = valor > 0
+        ? CartaoForm.montar(areaCartao, { cpf: true, hidden: true })
+        : null;
 
     if(naoPrecisaCodigo){
 
@@ -889,6 +899,15 @@ function abrirSaida(){
 
                 botao.style.borderColor = "#2f7dff";
 
+                if (formularioCartao) {
+                    if (opcao === "cartao") {
+                        CartaoForm.mostrar(formularioCartao);
+                    } else {
+                        CartaoForm.esconder(formularioCartao);
+                        CartaoForm.limpar(formularioCartao);
+                    }
+                }
+
             });
 
             caixaPagamento.appendChild(botao);
@@ -919,6 +938,10 @@ function abrirSaida(){
         if(campo && !codigo){
             erro.textContent = "Digite o código de saída informado no pátio.";
             campo.focus();
+            return;
+        }
+
+        if (tipo === "cartao" && formularioCartao && !CartaoForm.validar(formularioCartao).ok) {
             return;
         }
 

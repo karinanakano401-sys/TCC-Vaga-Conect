@@ -92,6 +92,7 @@
   <script src="../../Base/JS/sessao.js"></script>
   <script src="../../Base/JS/auth.js"></script>
   <script src="../../Base/JS/avatar.js"></script>
+  <script src="../../Base/JS/cobranca.js"></script>
   <script src="../../Base/JS/presenca.js"></script>
   <script>
     const icons = {
@@ -123,6 +124,7 @@
       let reservas = [];
       const esperas = new Map();
       const esperasSaida = new Map();
+      const liberacoesChegada = new Map();
 
       function mostrarDataHora(texto) {
         if (!texto) return "--";
@@ -138,14 +140,12 @@
         const status = item.reserva.status;
 
         if (Presenca.aguardandoChegada(status)) {
-          // reserva futura: a vaga ainda não é dela, então ninguém "chega" antes da hora
-          if (item.agendamento && item.agendamento.agendada) {
-            return `<small class="espera-chip">Agendada · ${mostrarDataHora(item.hora)}</small>`;
-          }
-
-          // a hora chegou, mas o cliente anterior ainda está na vaga
           if (item.agendamento && item.agendamento.aguardandoVaga) {
             return `<small class="espera-chip">Aguardando a vaga ser liberada</small>`;
+          }
+
+          if (!Presenca.chegadaLiberada(item)) {
+            return `<small class="espera-chip">${Presenca.textoLiberacao(item)}</small>`;
           }
 
           const espera = item.codigoPresenca
@@ -221,8 +221,10 @@
         reservas = lista
           .filter((item) => item.reserva?.vaga?.fk_est === funcionario.fk_est)
           .sort((a, b) => new Date(b.hora) - new Date(a.hora));
+        if (lista[0]?.servidorAgora) Cobranca.sincronizar(lista[0].servidorAgora);
         render();
         sincronizarEsperas();
+        Presenca.sincronizarLiberacoes(liberacoesChegada, reservas, carregar);
       }
 
       async function atualizarVaga(vaga, status) {
@@ -255,6 +257,10 @@
       async function abrirChegada(id) {
         const item = reservas.find((reserva) => reserva.id === id);
         if (!item) return;
+        if (!Presenca.chegadaLiberada(item)) {
+          alert(Presenca.textoLiberacao(item) + " (20 minutos antes do horário agendado).");
+          return;
+        }
         Presenca.modalPatio({
           item: item,
           aoConfirmar: carregar,

@@ -12,6 +12,7 @@ import tipoFuncRoutes from './controller/tipoFuncController.js'
 import vagaRoutes from './controller/vagaController.js'
 import pagamentoRoutes from './controller/pagamentoController.js'
 import reembolsoRoutes from './controller/reembolsoController.js'
+import prorrogacaoRoutes from './controller/prorrogacaoController.js'
 import senhaRoutes from './controller/senhaController.js'
 import configuracaoEmailRoutes from './controller/configuracaoEmailController.js'
 import { anexarWebSocket } from './websocket.js'
@@ -39,6 +40,7 @@ app.use('/tipofunc', tipoFuncRoutes)
 app.use('/vaga', vagaRoutes)
 app.use('/pagamento', pagamentoRoutes)
 app.use('/reembolso', reembolsoRoutes)
+app.use('/prorrogacao', prorrogacaoRoutes)
 app.use('/senha', senhaRoutes)
 app.use('/configuracao/email', configuracaoEmailRoutes)
 

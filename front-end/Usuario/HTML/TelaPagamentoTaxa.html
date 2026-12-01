@@ -14,9 +14,12 @@ VagaConnect | Pagamento Taxa
 
 
 <link rel="stylesheet" href="../CSS/TelaPagamentoTaxa.css">
+<link rel="stylesheet" href="../../Base/CSS/cartao.css">
 <script src="../../Base/JS/modal.js"></script>
 <script src="../../Base/JS/cobranca.js"></script>
 <script src="../../Base/JS/auth.js"></script>
+<script src="../../Base/JS/mascaras.js"></script>
+<script src="../../Base/JS/cartao.js"></script>
 
 
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
@@ -198,10 +201,7 @@ Pague com PIX
 </section>
 
 
-
-
-
-
+<div id="areaCartao"></div>
 
 
 <!-- RESUMO -->
@@ -491,6 +491,11 @@ const GARANTIA = Cobranca.GARANTIA;
 
 let formaPagamento = "cartao";
 
+const formularioCartao = CartaoForm.montar(
+    document.getElementById("areaCartao"),
+    { cpf: true, hidden: false }
+);
+
 
 
 let reserva = JSON.parse(
@@ -640,7 +645,12 @@ botoesPagamento.forEach(botao=>{
 
         botao.dataset.payment;
 
-
+        if (formaPagamento === "cartao") {
+            CartaoForm.mostrar(formularioCartao);
+        } else {
+            CartaoForm.esconder(formularioCartao);
+            CartaoForm.limpar(formularioCartao);
+        }
 
         atualizarBotao();
 
@@ -807,6 +817,12 @@ botaoPagar.onclick = async ()=>{
 
         return;
 
+    }
+
+
+    // cartão: só valida na tela; nenhum dado sensível vai para a API
+    if (formaPagamento === "cartao" && !CartaoForm.validar(formularioCartao).ok) {
+        return;
     }
 
 

@@ -147,6 +147,7 @@
   <script src="../../Base/JS/modal.js"></script>
   <script src="../../Base/JS/sessao.js"></script>
   <script src="../../Base/JS/auth.js"></script>
+  <script src="../../Base/JS/mascaras.js"></script>
   <script>
     const icons = {
       grid: '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>',
@@ -210,6 +211,9 @@
     const id = params.get("id");
 
     const formulario = document.querySelector("#employeeForm");
+
+    Mascaras.cpf(formulario.cpf);
+    Mascaras.telefone(formulario.phone);
     const selectEstacionamento = formulario.parking;
 
 
@@ -302,9 +306,9 @@
       }
 
       formulario.name.value = funcionario.nome;
-      formulario.cpf.value = funcionario.cpf;
+      formulario.cpf.value = Mascaras.formatarCPF(funcionario.cpf);
       formulario.birth.value = funcionario.dataNascimento.substring(0, 10);
-      formulario.phone.value = funcionario.telefone;
+      formulario.phone.value = Mascaras.formatarTelefone(funcionario.telefone);
       formulario.email.value = funcionario.email;
       // a senha não volta do servidor: em branco = manter a atual
       formulario.password.required = false;
@@ -360,11 +364,19 @@
 
         const tipoFunc = await garantirTipoFunc(form.role.value);
 
+        if (!Mascaras.validarCPF(form.cpf.value)) {
+          throw new Error("CPF inválido.");
+        }
+
+        if (!Mascaras.validarTelefone(form.phone.value)) {
+          throw new Error("Telefone inválido. Use DDD + número (10 ou 11 dígitos).");
+        }
+
         const dados = {
           nome: form.name.value.trim(),
           dataNascimento: form.birth.value,
-          cpf: form.cpf.value.trim(),
-          telefone: form.phone.value.trim(),
+          cpf: Mascaras.soDigitos(form.cpf.value, 11),
+          telefone: Mascaras.soDigitos(form.phone.value, 11),
           email: form.email.value.trim(),
           fk_tipofunc: tipoFunc.id,
           fk_est: form.parking.value

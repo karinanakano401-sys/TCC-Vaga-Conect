@@ -177,23 +177,6 @@ Aprovado
 
 </section>
 
-<!-- QR CODE -->
-
-<section class="qr">
-
-
-<img src="../../IMG-ICO/icons8-código-qr-80.png">
-
-
-<p>
-
-Apresente este código na entrada
-
-</p>
-
-
-</section>
-
 
 <a href="../HTML/TelaUsuario.html">
 <button id="inicio">
@@ -209,6 +192,7 @@ Voltar ao início
 
 <script src="../../Base/JS/modal.js"></script>
 <script src="../../Base/JS/auth.js"></script>
+<script src="../../Base/JS/cobranca.js"></script>
 <script src="../../Base/JS/presenca.js"></script>
 <script>
     // =====================================================
@@ -346,6 +330,9 @@ function carregarDados(){
 
 
 
+let reservaAtual = null;
+let liberacaoConfirmada = null;
+
 function esconderConfirmacao(texto){
 
     if(areaCodigo) areaCodigo.hidden = true;
@@ -365,6 +352,69 @@ function esconderConfirmacao(texto){
 }
 
 
+function mostrarConfirmacao(){
+
+    if(areaCodigo) areaCodigo.hidden = false;
+
+    if(botaoConfirmar) botaoConfirmar.hidden = false;
+
+    if(campoCodigo) campoCodigo.hidden = false;
+
+    const descricao = document.querySelector(".code-description");
+
+    if(descricao) descricao.hidden = false;
+
+    mensagemCodigo.textContent = "";
+
+    mensagemCodigo.className = "mensagem-codigo";
+
+}
+
+
+function aplicarJanelaChegada(item){
+
+    if(liberacaoConfirmada){
+        liberacaoConfirmada.cancelar();
+        liberacaoConfirmada = null;
+    }
+
+    if(item.servidorAgora) Cobranca.sincronizar(item.servidorAgora);
+
+    const status = item.reserva?.status;
+    const aguardando = ["Reservada", "Tolerância", "Atraso"].includes(status);
+
+    if(status === "Cancelada"){
+        esconderConfirmacao("Esta reserva foi cancelada. Não é possível confirmar presença.");
+        return;
+    }
+
+    if(status && !aguardando){
+        esconderConfirmacao("A presença desta vaga já foi registrada.");
+        return;
+    }
+
+    if(item.agendamento && item.agendamento.aguardandoVaga){
+        esconderConfirmacao("Aguardando a vaga ser liberada pelo pátio.");
+        return;
+    }
+
+    if(Presenca.chegadaLiberada(item)){
+        mostrarConfirmacao();
+        return;
+    }
+
+    esconderConfirmacao(
+        "Confirmar presença · " + Presenca.textoLiberacao(item) +
+        " (20 minutos antes do horário agendado)."
+    );
+
+    liberacaoConfirmada = Presenca.agendarLiberacao(item, function () {
+        carregarReservaDaUrl();
+    });
+
+}
+
+
 async function carregarReservaDaUrl(){
 
     if(!idReservaCli) return;
@@ -377,7 +427,7 @@ async function carregarReservaDaUrl(){
 
         if(!resposta.ok) throw new Error(item.erro || "Reserva não encontrada");
 
-        const status = item.reserva?.status;
+        reservaAtual = item;
 
         const vagaItem = item.reserva?.vaga;
 
@@ -395,17 +445,7 @@ async function carregarReservaDaUrl(){
             ? new Date(item.hora).toLocaleString("pt-BR")
             : entrada.textContent;
 
-        const aguardando = ["Reservada", "Tolerância", "Atraso"].includes(status);
-
-        if(status === "Cancelada"){
-
-            esconderConfirmacao("Esta reserva foi cancelada. Não é possível confirmar presença.");
-
-        } else if(status && !aguardando){
-
-            esconderConfirmacao("A presença desta vaga já foi registrada.");
-
-        }
+        aplicarJanelaChegada(item);
 
     } catch (error) {
 
@@ -426,6 +466,12 @@ carregarReservaDaUrl();
 botaoConfirmar.addEventListener("click", async () => {
 
     if(botaoConfirmar.hidden) return;
+
+    if(reservaAtual && !Presenca.chegadaLiberada(reservaAtual)){
+        mensagemCodigo.textContent = Presenca.textoLiberacao(reservaAtual) + ".";
+        mensagemCodigo.className = "mensagem-codigo erro";
+        return;
+    }
 
     const codigoDigitado = campoCodigo.value.trim();
 

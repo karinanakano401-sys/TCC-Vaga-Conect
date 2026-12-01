@@ -135,6 +135,7 @@
   <script src="../../Base/JS/sessao.js"></script>
   <script src="../../Base/JS/auth.js"></script>
   <script src="../../Base/JS/avatar.js"></script>
+  <script src="../../Base/JS/cobranca.js"></script>
   <script src="../../Base/JS/presenca.js"></script>
   <script>
     const icons = {
@@ -190,6 +191,7 @@
       let reservas = [];
       const esperas = new Map();
       const esperasSaida = new Map();
+      const liberacoesChegada = new Map();
 
       function cssStatus(status) {
         return String(status || "")
@@ -223,17 +225,16 @@
 
         const aguardando = ["Reservada", "Tolerância", "Atraso"].includes(status);
 
-        if (aguardando && item.agendamento && item.agendamento.agendada) {
-          // reserva futura: a vaga ainda não é dela, ninguém "chega" antes da hora
-          acoes += `<span class="espera-chip">Agendada</span>`;
-        } else if (aguardando && item.agendamento && item.agendamento.aguardandoVaga) {
+        if (aguardando && item.agendamento && item.agendamento.aguardandoVaga) {
           acoes += `<span class="espera-chip">Aguardando vaga</span>`;
-        } else if (aguardando) {
+        } else if (aguardando && Presenca.chegadaLiberada(item)) {
           acoes += `<button class="texto verde" onclick="abrirChegada('${item.id}')">Cliente chegou</button>`;
           // ainda não entrou: não há ocupação, então não existe código de saída
           if (item.codigoPresenca) {
             acoes += `<span class="espera-chip">Aguardando</span>`;
           }
+        } else if (aguardando) {
+          acoes += `<span class="espera-chip">${Presenca.textoLiberacao(item)}</span>`;
         }
 
         if (status === "Ativa") {
@@ -340,6 +341,10 @@
       function abrirChegada(id) {
         const item = reservas.find((reserva) => reserva.id === id);
         if (!item) return;
+        if (!Presenca.chegadaLiberada(item)) {
+          alert(Presenca.textoLiberacao(item) + " (20 minutos antes do horário agendado).");
+          return;
+        }
         Presenca.modalPatio({
           item: item,
           aoConfirmar: carregar,
@@ -465,8 +470,10 @@
         const lista = await resposta.json();
         if (!resposta.ok) throw new Error(lista.erro || "Erro ao carregar as reservas");
         reservas = lista.sort((a, b) => new Date(b.hora) - new Date(a.hora));
+        if (lista[0]?.servidorAgora && window.Cobranca) Cobranca.sincronizar(lista[0].servidorAgora);
         render();
         sincronizarEsperas();
+        Presenca.sincronizarLiberacoes(liberacoesChegada, reservas, carregar);
       }
 
       ["searchInput", "parkingFilter", "statusFilter", "dateFilter"].forEach((id) => {

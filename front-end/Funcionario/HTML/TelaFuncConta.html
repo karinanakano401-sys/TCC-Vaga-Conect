@@ -240,6 +240,7 @@ rel="stylesheet">
 <script src="../../Base/JS/modal.js"></script>
 <script src="../../Base/JS/sessao.js"></script>
 <script src="../../Base/JS/auth.js"></script>
+<script src="../../Base/JS/mascaras.js"></script>
 
 <script>
 
@@ -372,23 +373,8 @@ function limparErros(){
 }
 
 
-// máscara simples de telefone
 function formatarTelefone(valor){
-
-    const numeros = String(valor || "").replace(/\D/g, "").slice(0, 11);
-
-    if(numeros.length <= 10){
-
-        return numeros
-            .replace(/(\d{2})(\d)/, "($1) $2")
-            .replace(/(\d{4})(\d)/, "$1-$2");
-
-    }
-
-    return numeros
-        .replace(/(\d{2})(\d)/, "($1) $2")
-        .replace(/(\d{5})(\d)/, "$1-$2");
-
+    return Mascaras.formatarTelefone(valor);
 }
 
 
@@ -512,6 +498,17 @@ function validar(){
     }
 
 
+    if(campoTelefone.value.trim() && !Mascaras.validarTelefone(campoTelefone.value)){
+
+        marcarErro(campoTelefone, true);
+
+        aviso("aviso", "Telefone inválido", "Use DDD + número (10 ou 11 dígitos).");
+
+        ok = false;
+
+    }
+
+
     // senha só é validada se a pessoa quiser trocar
     if(senhaNova.value || senhaRepetir.value || senhaAtual.value){
 
@@ -580,7 +577,7 @@ async function salvar(){
 
         email:    campoEmail.value.trim(),
 
-        telefone: campoTelefone.value.replace(/\D/g, "")
+        telefone: Mascaras.soDigitos(campoTelefone.value, 11)
 
     };
 
@@ -659,11 +656,7 @@ async function salvar(){
 campoNome.addEventListener("input", atualizarPreview);
 
 
-campoTelefone.addEventListener("input", (evento) => {
-
-    evento.target.value = formatarTelefone(evento.target.value);
-
-});
+Mascaras.telefone(campoTelefone);
 
 
 // força da nova senha

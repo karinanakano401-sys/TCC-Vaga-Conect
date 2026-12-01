@@ -2038,3 +2038,526 @@ html[data-tema="claro"] .vc-sim{
     color:#ffffff;
 
 }
+
+
+/* =====================================================
+   ADIAR A CHEGADA
+   (o cliente pede para chegar mais tarde; o pátio aprova)
+===================================================== */
+
+.faixa-adiar{
+
+    grid-column:1 / -1;
+
+    display:flex;
+
+    align-items:flex-start;
+
+    gap:10px;
+
+    margin-top:4px;
+
+    padding:10px 12px;
+
+    border:1px solid rgba(111, 180, 255, .3);
+
+    border-radius:12px;
+
+    background:rgba(111, 180, 255, .1);
+
+    color:#cfe3fb;
+
+    font-size:12px;
+
+    line-height:1.5;
+
+}
+
+
+.faixa-adiar > i{
+
+    margin-top:2px;
+
+    color:#6fb4ff;
+
+}
+
+
+.faixa-adiar > div{
+
+    flex:1;
+
+    min-width:0;
+
+}
+
+
+.faixa-adiar strong{
+
+    display:block;
+
+    margin-bottom:2px;
+
+    color:#eaf3ff;
+
+    font-size:12.5px;
+
+    font-weight:600;
+
+}
+
+
+.faixa-adiar span{
+
+    display:block;
+
+    color:#a9c6e6;
+
+}
+
+
+.faixa-adiar .de-para b{
+
+    color:#eaf3ff;
+
+    font-weight:600;
+
+}
+
+
+.faixa-adiar .motivo-recusa{
+
+    margin-top:3px;
+
+    color:#ffd0d0;
+
+}
+
+
+.faixa-adiar .cancelar-pedido{
+
+    margin-top:8px;
+
+    height:30px;
+
+    padding:0 12px;
+
+    border:1px solid rgba(126, 178, 232, .35);
+
+    border-radius:8px;
+
+    background:transparent;
+
+    color:#dceaf8;
+
+    font-family:'Poppins', sans-serif;
+
+    font-size:11.5px;
+
+    font-weight:600;
+
+    cursor:pointer;
+
+    transition:background .18s;
+
+}
+
+
+.faixa-adiar .cancelar-pedido:hover{
+
+    background:rgba(111, 180, 255, .14);
+
+}
+
+
+.faixa-adiar.aprovado{
+
+    border-color:rgba(52, 211, 153, .32);
+
+    background:rgba(52, 211, 153, .09);
+
+}
+
+
+.faixa-adiar.aprovado > i,
+.faixa-adiar.aprovado strong{
+
+    color:#34d399;
+
+}
+
+
+.faixa-adiar.recusado{
+
+    border-color:rgba(248, 113, 113, .35);
+
+    background:rgba(248, 113, 113, .09);
+
+}
+
+
+.faixa-adiar.recusado > i,
+.faixa-adiar.recusado strong{
+
+    color:#f87171;
+
+}
+
+
+/* ---------- janela para escolher a nova chegada ---------- */
+
+.vc-modal.adiar-modal{
+
+    width:min(430px, 100%);
+
+    max-height:calc(100vh - 40px);
+
+    overflow-y:auto;
+
+    text-align:left;
+
+}
+
+
+.adiar-modal .vc-simbolo{
+
+    margin-left:auto;
+
+    margin-right:auto;
+
+}
+
+
+.adiar-modal h3,
+.adiar-modal > p{
+
+    text-align:center;
+
+}
+
+
+.adiar-atual{
+
+    display:grid;
+
+    grid-template-columns:1fr 1fr;
+
+    gap:8px;
+
+    margin-bottom:12px;
+
+}
+
+
+.adiar-atual div{
+
+    padding:9px 11px;
+
+    border:1px solid rgba(126, 178, 232, .2);
+
+    border-radius:10px;
+
+    background:rgba(255, 255, 255, .03);
+
+}
+
+
+.adiar-atual small,
+.adiar-previa small{
+
+    display:block;
+
+    color:#7fa0c4;
+
+    font-size:10.5px;
+
+    letter-spacing:.04em;
+
+    text-transform:uppercase;
+
+}
+
+
+.adiar-atual b{
+
+    display:block;
+
+    margin-top:2px;
+
+    color:#eaf3ff;
+
+    font-size:13px;
+
+    font-weight:600;
+
+}
+
+
+.adiar-modal .adiar-pergunta{
+
+    margin:0 0 7px;
+
+    color:#cfe0f2;
+
+    font-size:12.5px;
+
+    font-weight:600;
+
+    text-align:left;
+
+}
+
+
+.adiar-lista{
+
+    display:grid;
+
+    gap:7px;
+
+    margin-bottom:12px;
+
+}
+
+
+.adiar-opcao{
+
+    display:flex;
+
+    align-items:center;
+
+    justify-content:space-between;
+
+    gap:10px;
+
+    width:100%;
+
+    padding:10px 12px;
+
+    border:1px solid rgba(126, 178, 232, .25);
+
+    border-radius:10px;
+
+    background:transparent;
+
+    color:#dceaf8;
+
+    font-family:'Poppins', sans-serif;
+
+    text-align:left;
+
+    cursor:pointer;
+
+    transition:background .18s, border-color .18s;
+
+}
+
+
+.adiar-opcao:hover:not(:disabled){
+
+    background:rgba(111, 180, 255, .1);
+
+}
+
+
+.adiar-opcao.escolhida{
+
+    border-color:#6fb4ff;
+
+    background:rgba(111, 180, 255, .18);
+
+}
+
+
+.adiar-opcao:disabled{
+
+    opacity:.5;
+
+    cursor:not-allowed;
+
+}
+
+
+.adiar-opcao:focus-visible{
+
+    outline:3px solid #6fb4ff;
+
+    outline-offset:2px;
+
+}
+
+
+.adiar-opcao .quanto{
+
+    flex-shrink:0;
+
+    min-width:84px;
+
+    color:#6fb4ff;
+
+    font-size:13px;
+
+    font-weight:700;
+
+}
+
+
+.adiar-opcao .quando{
+
+    flex:1;
+
+    min-width:0;
+
+    font-size:12.5px;
+
+}
+
+
+.adiar-opcao .quando small{
+
+    display:block;
+
+    margin-top:1px;
+
+    color:#93aecb;
+
+    font-size:11px;
+
+    line-height:1.4;
+
+}
+
+
+.adiar-opcao .indisponivel{
+
+    color:#fca5a5;
+
+}
+
+
+.adiar-previa{
+
+    margin-bottom:14px;
+
+    padding:10px 12px;
+
+    border:1px solid rgba(52, 211, 153, .3);
+
+    border-radius:10px;
+
+    background:rgba(52, 211, 153, .08);
+
+    color:#cdeedd;
+
+    font-size:12.5px;
+
+    line-height:1.5;
+
+}
+
+
+.adiar-previa b{
+
+    color:#ffffff;
+
+}
+
+
+.adiar-previa[hidden]{
+
+    display:none;
+
+}
+
+
+.adiar-modal .vc-sim:disabled{
+
+    opacity:.4;
+
+    cursor:not-allowed;
+
+    filter:none;
+
+}
+
+
+html[data-tema="claro"] .faixa-adiar{
+
+    background:rgba(27, 95, 217, .07);
+
+    border-color:rgba(27, 95, 217, .26);
+
+    color:var(--apagado);
+
+}
+
+
+html[data-tema="claro"] .faixa-adiar strong,
+html[data-tema="claro"] .faixa-adiar .de-para b{
+
+    color:#0b2036;
+
+}
+
+
+html[data-tema="claro"] .faixa-adiar span{
+
+    color:var(--apagado);
+
+}
+
+
+html[data-tema="claro"] .faixa-adiar > i{
+
+    color:var(--azul);
+
+}
+
+
+html[data-tema="claro"] .faixa-adiar.aprovado{
+
+    background:rgba(15, 157, 99, .08);
+
+    border-color:rgba(15, 157, 99, .3);
+
+}
+
+
+html[data-tema="claro"] .faixa-adiar.aprovado > i,
+html[data-tema="claro"] .faixa-adiar.aprovado strong{
+
+    color:#0a7a4c;
+
+}
+
+
+html[data-tema="claro"] .faixa-adiar.recusado{
+
+    background:rgba(198, 47, 47, .08);
+
+    border-color:rgba(198, 47, 47, .3);
+
+}
+
+
+html[data-tema="claro"] .faixa-adiar.recusado > i,
+html[data-tema="claro"] .faixa-adiar.recusado strong{
+
+    color:#a82222;
+
+}
+
+
+html[data-tema="claro"] .faixa-adiar .motivo-recusa{
+
+    color:#8a2020;
+
+}
+
+
+html[data-tema="claro"] .faixa-adiar .cancelar-pedido{
+
+    color:var(--azul);
+
+    border-color:rgba(27, 95, 217, .3);
+
+}

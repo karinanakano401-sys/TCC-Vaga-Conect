@@ -10,6 +10,7 @@
 
 <link rel="stylesheet" href="../CSS/OpçãoCadastro.css">
 <script src="../JS/cep.js"></script>
+<script src="../JS/mascaras.js"></script>
 
 </head>
 
@@ -108,33 +109,7 @@ function removerActive(){
 
 
 /* =====================================================
-   MÁSCARA CPF
-===================================================== */
-
-function aplicarMascaraCPF(input){
-
-    input.addEventListener("input", () => {
-
-        let value = input.value.replace(/\D/g, "");
-
-        value = value.replace(/(\d{3})(\d)/, "$1.$2");
-
-        value = value.replace(/(\d{3})(\d)/, "$1.$2");
-
-        value = value.replace(
-            /(\d{3})(\d{1,2})$/,
-            "$1-$2"
-        );
-
-        input.value = value;
-
-    });
-
-}
-
-
-/* =====================================================
-   MÁSCARA CEP
+   MÁSCARA CEP (CPF e telefone: Base/JS/mascaras.js)
 ===================================================== */
 
 function aplicarMascaraCEP(input){
@@ -151,27 +126,6 @@ function aplicarMascaraCEP(input){
         input.value = value;
 
     });
-
-}
-
-
-/* =====================================================
-   VALIDAÇÃO CPF
-===================================================== */
-
-function validarCPF(cpf){
-
-    cpf = cpf.replace(/\D/g, "");
-
-    if(cpf.length !== 11){
-        return false;
-    }
-
-    if(/^(\d)\1+$/.test(cpf)){
-        return false;
-    }
-
-    return true;
 
 }
 
@@ -268,7 +222,7 @@ async function cadastrarUsuarioNaApi(dados, api){
             body: JSON.stringify({
                 nome: dados.nome,
                 dataNascimento: dados.dataNascimento,
-                cpf: dados.cpf,
+                cpf: Mascaras.soDigitos(dados.cpf, 11),
                 email: dados.email,
                 senha: dados.senha,
                 fk_idEndereco: endereco.id
@@ -422,8 +376,8 @@ async function cadastrarAdminNaApi(dados, api){
             body: JSON.stringify({
                 nome: dados.nome,
                 dataNascimento: dados.dataNascimento,
-                cpf: dados.cpf,
-                telefone: dados.telefone,
+                cpf: Mascaras.soDigitos(dados.cpf, 11),
+                telefone: Mascaras.soDigitos(dados.telefone, 11),
                 email: dados.email,
                 senha: dados.senha,
                 fk_tipofunc: tipoFunc.id,
@@ -758,7 +712,7 @@ function carregarUsuario(){
        MÁSCARAS
     ================================================= */
 
-    aplicarMascaraCPF(cpfInput);
+    Mascaras.cpf(cpfInput);
 
     aplicarMascaraCEP(cepInput);
 
@@ -919,7 +873,7 @@ function carregarUsuario(){
            CPF
         ================================================= */
 
-        if(!validarCPF(cpf)){
+        if(!Mascaras.validarCPF(cpf)){
 
             alert(
                 "CPF inválido!"
@@ -971,7 +925,7 @@ function carregarUsuario(){
         cadastrarUsuarioNaApi({
             nome,
             email,
-            cpf,
+            cpf: Mascaras.soDigitos(cpf, 11),
             dataNascimento: nascimento,
             senha,
             rua,
@@ -1455,7 +1409,9 @@ function carregarAdmin(){
        MÁSCARAS
     ================================================= */
 
-    aplicarMascaraCPF(cpfInput);
+    Mascaras.cpf(cpfInput);
+
+    Mascaras.telefone(document.getElementById("adminTelefone"));
 
     aplicarMascaraCEP(cepInput);
 
@@ -1816,10 +1772,21 @@ function carregarAdmin(){
            VALIDAÇÃO CPF
         ================================================= */
 
-        if(!validarCPF(cpf)){
+        if(!Mascaras.validarCPF(cpf)){
 
             alert(
                 "CPF inválido!"
+            );
+
+            return;
+
+        }
+
+
+        if(!Mascaras.validarTelefone(telefone)){
+
+            alert(
+                "Telefone inválido! Use DDD + número (10 ou 11 dígitos)."
             );
 
             return;
@@ -1874,9 +1841,9 @@ function carregarAdmin(){
         cadastrarAdminNaApi({
             nome,
             email,
-            cpf,
+            cpf: Mascaras.soDigitos(cpf, 11),
             dataNascimento: nascimento,
-            telefone,
+            telefone: Mascaras.soDigitos(telefone, 11),
             senha,
             estacionamento,
             rua,

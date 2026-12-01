@@ -44,7 +44,7 @@ rel="stylesheet">
 
     <a href="TelaFuncReservas.html"><i data-icon="calendar"></i>Reservas</a>
 
-    <a href="TelaFuncProrrogacoes.html"><i data-icon="clock"></i>Prorrogações</a>
+    <a href="TelaFuncProrrongações.html"><i data-icon="clock"></i>Prorrogações</a>
 
     <a href="TelaFuncReembolsos.html"><i data-icon="refund"></i>Reembolsos</a>
 
@@ -226,6 +226,8 @@ rel="stylesheet">
                 <button type="button" class="metodo" data-valor="Cartão">Cartão</button>
             </div>
 
+            <div id="areaCartaoModal"></div>
+
         </div>
 
         <label class="modal-campo" id="campoValor">
@@ -250,11 +252,14 @@ rel="stylesheet">
 
 
 
+<link rel="stylesheet" href="../../Base/CSS/cartao.css">
 <script src="../../Base/JS/modal.js"></script>
 <script src="../../Base/JS/sessao.js"></script>
 <script src="../../Base/JS/auth.js"></script>
 <script src="../../Base/JS/avatar.js"></script>
 <script src="../../Base/JS/cobranca.js"></script>
+<script src="../../Base/JS/mascaras.js"></script>
+<script src="../../Base/JS/cartao.js"></script>
 <script>
 
 /* ícones em SVG, iguais aos das outras telas */
@@ -356,6 +361,11 @@ let emCobranca = null;
 let acaoAtual  = null;   // "cobrar" ou "pendencia"
 
 let metodo     = "Dinheiro";
+
+const formularioCartao = CartaoForm.montar(
+    document.getElementById("areaCartaoModal"),
+    { cpf: true, hidden: true }
+);
 
 
 
@@ -788,6 +798,13 @@ function abrirJanela(id, acao){
 
         modalConfirmar.disabled = false;
 
+        metodo = "Dinheiro";
+        document.querySelectorAll("#metodos .metodo").forEach((b) => {
+            b.classList.toggle("escolhido", b.dataset.valor === "Dinheiro");
+        });
+        CartaoForm.esconder(formularioCartao);
+        CartaoForm.limpar(formularioCartao);
+
         conferirTroco();
 
     } else {
@@ -797,6 +814,8 @@ function abrirJanela(id, acao){
         modalConfirmar.textContent = "Registrar pendência";
 
         modalConfirmar.disabled = true;
+
+        CartaoForm.esconder(formularioCartao);
 
     }
 
@@ -820,6 +839,9 @@ function fecharJanela(){
 
     acaoAtual  = null;
 
+    CartaoForm.esconder(formularioCartao);
+    CartaoForm.limpar(formularioCartao);
+
 }
 
 
@@ -839,6 +861,13 @@ document.getElementById("metodos").addEventListener("click", (evento) => {
     botao.classList.add("escolhido");
 
     metodo = botao.dataset.valor;
+
+    if (metodo === "Cartão") {
+        CartaoForm.mostrar(formularioCartao);
+    } else {
+        CartaoForm.esconder(formularioCartao);
+        CartaoForm.limpar(formularioCartao);
+    }
 
 });
 
@@ -928,6 +957,10 @@ modalConfirmar.addEventListener("click", async () => {
     const item  = emCobranca;
 
     const conta = calcular(item);
+
+    if (acaoAtual === "cobrar" && metodo === "Cartão" && !CartaoForm.validar(formularioCartao).ok) {
+        return;
+    }
 
 
     modalConfirmar.disabled = true;

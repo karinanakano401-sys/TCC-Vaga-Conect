@@ -245,6 +245,8 @@ href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
                 <button type="button" class="metodo" data-valor="Dinheiro">Dinheiro</button>
             </div>
 
+            <div id="areaCartaoModal"></div>
+
         </div>
 
         <label class="modal-campo" id="campoValor">
@@ -269,11 +271,14 @@ href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
 
 
 
+<link rel="stylesheet" href="../../Base/CSS/cartao.css">
 <script src="../../Base/JS/modal.js"></script>
 <script src="../../Base/JS/sessao.js"></script>
 <script src="../../Base/JS/auth.js"></script>
 <script src="../../Base/JS/cobranca.js"></script>
 <script src="../../Base/JS/avatar.js"></script>
+<script src="../../Base/JS/mascaras.js"></script>
+<script src="../../Base/JS/cartao.js"></script>
 
 <script>
 
@@ -383,6 +388,11 @@ let emJanela  = null;
 let acaoAtual = null;   // "cobrar" ou "estornar"
 
 let metodo    = "PIX";
+
+const formularioCartao = CartaoForm.montar(
+    document.getElementById("areaCartaoModal"),
+    { cpf: true, hidden: true }
+);
 
 
 
@@ -834,6 +844,13 @@ function abrirJanela(id, acao){
 
         modalConfirmar.disabled = false;
 
+        metodo = "PIX";
+        document.querySelectorAll("#metodos .metodo").forEach((b) => {
+            b.classList.toggle("escolhido", b.dataset.valor === "PIX");
+        });
+        CartaoForm.esconder(formularioCartao);
+        CartaoForm.limpar(formularioCartao);
+
     } else {
 
         nota.value = "";
@@ -841,6 +858,8 @@ function abrirJanela(id, acao){
         modalConfirmar.textContent = "Estornar taxa";
 
         modalConfirmar.disabled = true;
+
+        CartaoForm.esconder(formularioCartao);
 
     }
 
@@ -864,6 +883,9 @@ function fecharJanela(){
 
     acaoAtual = null;
 
+    CartaoForm.esconder(formularioCartao);
+    CartaoForm.limpar(formularioCartao);
+
 }
 
 
@@ -881,6 +903,13 @@ document.getElementById("metodos").addEventListener("click", (evento) => {
     botao.classList.add("escolhido");
 
     metodo = botao.dataset.valor;
+
+    if (metodo === "Cartão") {
+        CartaoForm.mostrar(formularioCartao);
+    } else {
+        CartaoForm.esconder(formularioCartao);
+        CartaoForm.limpar(formularioCartao);
+    }
 
 });
 
@@ -919,6 +948,10 @@ modalConfirmar.addEventListener("click", async () => {
     const taxa  = taxaDa(item);
 
     const valor = valorDaTaxa(item, taxa);
+
+    if (acaoAtual === "cobrar" && metodo === "Cartão" && !CartaoForm.validar(formularioCartao).ok) {
+        return;
+    }
 
 
     modalConfirmar.disabled = true;

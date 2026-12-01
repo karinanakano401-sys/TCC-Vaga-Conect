@@ -144,7 +144,7 @@ Sair
 
             <label>
               Telefone
-              <input value="(11) 4000-0000">
+              <input id="configTelefone" type="tel" value="(11) 4000-0000" placeholder="(00) 00000-0000" maxlength="15">
             </label>
 
           <div class="logo-box">
@@ -169,88 +169,6 @@ Sair
           </div>
         </form>
       </section>
-
-      <section class="config-panel" id="painelEmail">
-        <form id="emailForm" novalidate autocomplete="off">
-          <h2>E-mail de recuperação de senha</h2>
-
-          <p class="email-ajuda">
-            Servidor usado para enviar o link de "Esqueci minha senha". A senha do servidor é
-            guardada cifrada no banco e nunca é mostrada de novo. A configuração só é salva
-            depois que a conexão com o servidor for validada.
-          </p>
-
-          <div class="email-status" id="emailStatus" role="status" aria-live="polite">Carregando...</div>
-
-          <div class="email-atalho">
-            <button type="button" class="secondary" id="emailGmail">Preencher para Gmail</button>
-            <small>No Gmail, use uma <b>senha de app</b> (myaccount.google.com/apppasswords), não a senha da conta.</small>
-          </div>
-
-          <div class="form-grid">
-            <label>
-              Servidor SMTP
-              <input id="smtpHost" placeholder="smtp.gmail.com" maxlength="253" autocomplete="off">
-            </label>
-
-            <label>
-              Porta
-              <input id="smtpPorta" type="number" min="1" max="65535" placeholder="465">
-            </label>
-
-            <label>
-              Conexão segura (SSL/TLS)
-              <select id="smtpSeguro">
-                <option value="true">Ligada (porta 465)</option>
-                <option value="false">Desligada / STARTTLS (porta 587)</option>
-              </select>
-            </label>
-
-            <label>
-              Usuário
-              <input id="smtpUsuario" placeholder="seuemail@gmail.com" maxlength="254" autocomplete="off">
-            </label>
-
-            <label>
-              Senha
-              <span class="campo-cfg">
-                <input id="smtpSenha" type="password" maxlength="512" autocomplete="new-password">
-                <button type="button" id="smtpVerSenha" aria-pressed="false">Mostrar</button>
-              </span>
-            </label>
-
-            <label>
-              E-mail do remetente
-              <input id="smtpRemetente" type="email" placeholder="seuemail@gmail.com" maxlength="254" autocomplete="off">
-            </label>
-
-            <label>
-              Nome do remetente
-              <input id="smtpNome" placeholder="VagaConnect" maxlength="60" autocomplete="off">
-            </label>
-
-            <label>
-              Endereço do sistema
-              <input id="smtpUrl" placeholder="http://127.0.0.1:5500/front-end" maxlength="300" autocomplete="off">
-            </label>
-          </div>
-
-          <div class="email-teste">
-            <label>
-              Enviar e-mail de teste para
-              <span class="campo-cfg">
-                <input id="emailTestePara" type="email" maxlength="254" autocomplete="off">
-                <button type="button" id="emailEnviarTeste">Enviar teste</button>
-              </span>
-            </label>
-          </div>
-
-          <div class="actions">
-            <button class="secondary" type="button" id="emailTestar">Testar conexão</button>
-            <button class="primary" type="submit" id="emailSalvar">Salvar e verificar</button>
-          </div>
-        </form>
-      </section>
     </main>
   </div>
 
@@ -259,6 +177,7 @@ Sair
   <script src="../../Base/JS/modal.js"></script>
   <script src="../../Base/JS/sessao.js"></script>
   <script src="../../Base/JS/auth.js"></script>
+  <script src="../../Base/JS/mascaras.js"></script>
   <script>
 
     const icons = {
@@ -352,8 +271,16 @@ icon.outerHTML = svg(icon.dataset.icon);
 });
 
 
+    Mascaras.telefone(document.getElementById("configTelefone"));
+
     document.querySelector("#settingsForm").addEventListener("submit", (event) => {
       event.preventDefault();
+      const telefone = document.getElementById("configTelefone");
+      if (telefone && telefone.value && !Mascaras.validarTelefone(telefone.value)) {
+        alert("Telefone inválido. Use DDD + número (10 ou 11 dígitos).");
+        telefone.focus();
+        return;
+      }
       alert("Configurações salvas com sucesso!");
     });
 
