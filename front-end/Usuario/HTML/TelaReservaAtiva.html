@@ -244,6 +244,12 @@ const botaoDetalhes = document.getElementById("detalhes");
 
 const voltar = document.getElementById("voltar");
 
+const paramsReserva =
+    new URLSearchParams(window.location.search);
+
+const idReservaAtiva =
+    paramsReserva.get("id") || "";
+
 
 
 
@@ -490,8 +496,10 @@ botaoDetalhes.onclick = ()=>{
 
 
     window.location.href =
-
-    "TelaCheckoutEncerrar.html";
+        idReservaAtiva
+            ? "TelaCheckoutEncerrar.html?id=" +
+              encodeURIComponent(idReservaAtiva)
+            : "TelaCheckoutEncerrar.html";
 
 
 
@@ -513,11 +521,8 @@ botaoDetalhes.onclick = ()=>{
 voltar.onclick = ()=>{
 
 
-    history.back();
-
     window.location.href =
-
-    "TelaUsuario.html";
+        "TelaReserAndamento.html";
 
 
 };

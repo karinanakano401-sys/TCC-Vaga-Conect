@@ -640,7 +640,8 @@ body{
 }
 
 
-.reservation-card > button.presenca{
+.reservation-card > button.presenca,
+.reservation-card > button.visualizar{
 
     grid-column:1 / -1;
 
@@ -652,10 +653,19 @@ body{
 
     box-shadow:0 8px 20px rgba(36, 114, 245, .28);
 
+    display:flex;
+
+    align-items:center;
+
+    justify-content:center;
+
+    gap:8px;
+
 }
 
 
-.reservation-card > button.presenca:hover{
+.reservation-card > button.presenca:hover,
+.reservation-card > button.visualizar:hover{
 
     background:linear-gradient(180deg, #519aff, #2a7bff);
 
@@ -1578,7 +1588,8 @@ html[data-tema="claro"] .rail-acoes .destaque{
 }
 
 
-html[data-tema="claro"] .reservation-card > button.presenca{
+html[data-tema="claro"] .reservation-card > button.presenca,
+html[data-tema="claro"] .reservation-card > button.visualizar{
 
     background:linear-gradient(180deg, #2a72ea, #1b5fd9);
 
@@ -1591,7 +1602,8 @@ html[data-tema="claro"] .reservation-card > button.presenca{
 }
 
 
-html[data-tema="claro"] .reservation-card > button.presenca:hover{
+html[data-tema="claro"] .reservation-card > button.presenca:hover,
+html[data-tema="claro"] .reservation-card > button.visualizar:hover{
 
     background:linear-gradient(180deg, #3d82f5, #1958c9);
 

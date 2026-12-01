@@ -825,82 +825,112 @@ function abrirSaida(){
         minutos
     );
 
+    const vaga = reserva.reserva?.vaga;
+    const nomePatio = vaga?.estacionamento?.nome || "Estacionamento";
+    const numeroVaga = vaga?.numero != null ? String(vaga.numero) : "--";
+
+    let titulo = "Finalizar utilização";
+    let resumo = "";
+    let detalhe = "";
+    let tom = "azul";
+
+    if(naoPrecisaCodigo){
+
+        titulo = "Encerrar reserva";
+        resumo = "Sem ocupação ativa";
+        detalhe = "O tempo contratado acabou e a vaga não está ocupada. "
+          + "Não precisa de código nem pagamento: a reserva será encerrada agora.";
+        tom = "sucesso";
+
+    } else if(valor > 0){
+
+        titulo = "Tempo excedente";
+        resumo = `${Cobranca.mostrarDuracao(minutos)} · ${mostrarPreco(valor)}`;
+        detalhe = "A tolerância gratuita já passou. Escolha como pagar o excedente "
+          + "e digite o código de saída que o funcionário informar.";
+        tom = "aviso";
+
+    } else {
+
+        titulo = "Saída com tolerância";
+        resumo = "Sem cobrança extra";
+        detalhe = "Você ainda está na tolerância gratuita. "
+          + "Peça o código de saída ao funcionário do pátio para liberar a vaga.";
+
+    }
+
     const fundo = document.createElement("div");
 
-    fundo.style.cssText =
-        "position:fixed;inset:0;z-index:40;display:grid;place-items:center;"
-      + "padding:24px;background:rgba(3,11,22,.72);";
+    fundo.className = "saida-fundo";
 
     fundo.innerHTML =
-        '<div role="dialog" aria-modal="true" style="width:min(420px,100%);'
-      + 'padding:22px;background:#0a1d33;color:#e9f2fc;border:1px solid rgba(120,170,220,.34);">'
-      + "<h3>Finalizar utilização</h3>"
-      + '<p class="vc-saida-texto" style="margin:10px 0 14px;color:#93aec9;line-height:1.5;"></p>'
-      + '<div class="vc-saida-pagamento" style="display:flex;gap:8px;margin-bottom:14px;"></div>'
-      + '<div data-area-cartao></div>'
-      + (naoPrecisaCodigo
-          ? ""
-          : '<input data-codigo type="text" inputmode="numeric" maxlength="6" placeholder="Código de saída" '
-            + 'style="width:100%;padding:12px;background:#071426;color:#e9f2fc;border:1px solid rgba(120,170,220,.34);">')
-      + '<p data-erro style="min-height:1.2em;margin:8px 0;color:#fca5a5;"></p>'
-      + '<div style="display:flex;gap:10px;justify-content:flex-end;">'
-      + '<button type="button" data-nao>Voltar</button>'
-      + '<button type="button" data-sim>Finalizar</button>'
-      + "</div></div>";
+        '<div class="saida-modal tom-' + tom + '" role="dialog" aria-modal="true" aria-labelledby="saidaTitulo">'
+      +   '<div class="saida-icone" aria-hidden="true">'
+      +     (tom === "aviso"
+            ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg>'
+            : tom === "sucesso"
+            ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16.5 9"/></svg>'
+            : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M8 12h8M12 8v8"/></svg>')
+      +   "</div>"
+      +   '<p class="saida-local">' + nomePatio + " · vaga " + numeroVaga + "</p>"
+      +   '<h3 id="saidaTitulo">' + titulo + "</h3>"
+      +   '<div class="saida-resumo"><span>Situação</span><strong></strong></div>'
+      +   '<p class="saida-texto"></p>'
+      +   '<div class="saida-pagamento" hidden></div>'
+      +   '<div class="saida-cartao" data-area-cartao></div>'
+      +   (naoPrecisaCodigo
+            ? ""
+            : '<label class="saida-campo">'
+              + '<span>Código de saída</span>'
+              + '<input data-codigo type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="000000">'
+              + "</label>")
+      +   '<p class="saida-erro" data-erro hidden></p>'
+      +   '<div class="saida-acoes">'
+      +     '<button type="button" class="saida-nao" data-nao>Voltar</button>'
+      +     '<button type="button" class="saida-sim" data-sim>Finalizar</button>'
+      +   "</div>"
+      + "</div>";
 
-    const texto = fundo.querySelector(".vc-saida-texto");
-
-    const caixaPagamento = fundo.querySelector(".vc-saida-pagamento");
-
+    const texto = fundo.querySelector(".saida-texto");
+    const caixaResumo = fundo.querySelector(".saida-resumo strong");
+    const caixaPagamento = fundo.querySelector(".saida-pagamento");
     const areaCartao = fundo.querySelector("[data-area-cartao]");
+    const campo = fundo.querySelector("[data-codigo]");
+    const erro = fundo.querySelector("[data-erro]");
+    const confirmarSaida = fundo.querySelector("[data-sim]");
+
+    caixaResumo.textContent = resumo;
+    texto.textContent = detalhe;
 
     const formularioCartao = valor > 0
         ? CartaoForm.montar(areaCartao, { cpf: true, hidden: true })
         : null;
 
-    if(naoPrecisaCodigo){
-
-        texto.textContent = "Seu tempo contratado terminou e não há ocupação ativa na vaga. "
-          + "Não é preciso código de saída e não há cobrança: a reserva será encerrada e a vaga liberada.";
-
-    } else if(valor > 0){
-
-        texto.textContent = `Passou da tolerância gratuita: tempo extra de ${Cobranca.mostrarDuracao(minutos)}, a pagar ${mostrarPreco(valor)}. `
-          + "Escolha o pagamento e digite o código que o funcionário passar.";
-
-    } else {
-
-        texto.textContent = "Você está dentro da tolerância gratuita: não há cobrança extra. "
-          + "Digite o código de saída informado pelo funcionário do pátio para liberar a vaga.";
-
-    }
-
     let tipo = "pix";
 
     if(valor > 0){
 
-        ["pix", "cartao"].forEach((opcao) => {
+        caixaPagamento.hidden = false;
 
-            const botao = document.createElement("button");
+        caixaPagamento.innerHTML =
+            '<p class="saida-pag-rotulo">Forma de pagamento</p>'
+          + '<div class="saida-pag-opcoes">'
+          +   '<button type="button" data-pag="pix" class="on">PIX</button>'
+          +   '<button type="button" data-pag="cartao">Cartão</button>'
+          + "</div>";
 
-            botao.type = "button";
-
-            botao.textContent = opcao === "pix" ? "PIX" : "Cartão";
-
-            botao.style.cssText = "padding:8px 14px;border:1px solid rgba(120,170,220,.34);background:transparent;color:#e9f2fc;cursor:pointer;";
+        caixaPagamento.querySelectorAll("[data-pag]").forEach((botao) => {
 
             botao.addEventListener("click", () => {
 
-                tipo = opcao;
+                tipo = botao.getAttribute("data-pag");
 
-                caixaPagamento.querySelectorAll("button").forEach((item) => {
-                    item.style.borderColor = "rgba(120,170,220,.34)";
+                caixaPagamento.querySelectorAll("[data-pag]").forEach((item) => {
+                    item.classList.toggle("on", item === botao);
                 });
 
-                botao.style.borderColor = "#2f7dff";
-
-                if (formularioCartao) {
-                    if (opcao === "cartao") {
+                if(formularioCartao){
+                    if(tipo === "cartao"){
                         CartaoForm.mostrar(formularioCartao);
                     } else {
                         CartaoForm.esconder(formularioCartao);
@@ -910,25 +940,26 @@ function abrirSaida(){
 
             });
 
-            caixaPagamento.appendChild(botao);
-
         });
-
-        caixaPagamento.querySelector("button").style.borderColor = "#2f7dff";
 
     }
 
+    function fecharModal(){
+        fundo.classList.remove("on");
+        setTimeout(() => fundo.remove(), 180);
+    }
 
-    const campo = fundo.querySelector("[data-codigo]");
-
-    const erro = fundo.querySelector("[data-erro]");
-
-    const confirmarSaida = fundo.querySelector("[data-sim]");
-
-    fundo.querySelector("[data-nao]").onclick = () => fundo.remove();
+    fundo.querySelector("[data-nao]").onclick = fecharModal;
 
     fundo.addEventListener("click", (evento) => {
-        if(evento.target === fundo) fundo.remove();
+        if(evento.target === fundo) fecharModal();
+    });
+
+    document.addEventListener("keydown", function escSaida(evento){
+        if(evento.key === "Escape"){
+            document.removeEventListener("keydown", escSaida);
+            fecharModal();
+        }
     });
 
     confirmarSaida.onclick = async () => {
@@ -936,17 +967,19 @@ function abrirSaida(){
         const codigo = campo ? campo.value.replace(/\s/g, "") : "";
 
         if(campo && !codigo){
+            erro.hidden = false;
             erro.textContent = "Digite o código de saída informado no pátio.";
             campo.focus();
             return;
         }
 
-        if (tipo === "cartao" && formularioCartao && !CartaoForm.validar(formularioCartao).ok) {
+        if(tipo === "cartao" && formularioCartao && !CartaoForm.validar(formularioCartao).ok){
             return;
         }
 
         confirmarSaida.disabled = true;
-
+        confirmarSaida.textContent = "Finalizando...";
+        erro.hidden = true;
         erro.textContent = "";
 
         try {
@@ -967,7 +1000,7 @@ function abrirSaida(){
                 // a situação mudou com a tela aberta (ex.: a pessoa entrou): passa a pedir o código
                 if(dados.exigeCodigoSaida && !campo){
                     atualizarDoServidor();
-                    fundo.remove();
+                    fecharModal();
                     aviso("Código de saída necessário", dados.erro || "Informe o código de saída para finalizar.");
                     return;
                 }
@@ -980,9 +1013,10 @@ function abrirSaida(){
 
         } catch (error) {
 
+            erro.hidden = false;
             erro.textContent = error.message || "Não foi possível finalizar.";
-
             confirmarSaida.disabled = false;
+            confirmarSaida.textContent = "Finalizar";
 
             if(campo) campo.focus();
 
@@ -992,7 +1026,15 @@ function abrirSaida(){
 
     document.body.appendChild(fundo);
 
-    if(campo) campo.focus();
+    requestAnimationFrame(() => fundo.classList.add("on"));
+
+    if(campo){
+        campo.addEventListener("input", () => {
+            campo.value = campo.value.replace(/\D/g, "").slice(0, 6);
+            erro.hidden = true;
+        });
+        campo.focus();
+    }
 
 }
 

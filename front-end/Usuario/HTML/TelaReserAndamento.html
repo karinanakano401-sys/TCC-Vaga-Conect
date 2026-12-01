@@ -61,6 +61,11 @@ href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
             Adiar minha chegada
         </button>
 
+        <button class="extend destaque" id="visualizarAtiva" type="button" hidden>
+            <i class="fa-solid fa-eye"></i>
+            Visualizar
+        </button>
+
     </div>
 
 
@@ -824,6 +829,9 @@ const voltar =
 const btnProrrogar =
     document.getElementById("prorrogar");
 
+const btnVisualizarAtiva =
+    document.getElementById("visualizarAtiva");
+
 
 
 let reservas = [];
@@ -1364,9 +1372,9 @@ function render(){
 
 
         /*
-         * Acabou o tempo contratado: o botão
-         * "Cancelar" some e entra "Finalizar".
-         * (O servidor também recusa o reembolso.)
+         * Acabou o tempo contratado: some o
+         * "Cancelar" daqui. A finalização fica
+         * no checkout (botão Visualizar).
          */
         const finalizar =
             Cobranca.fasePrazo(item).finalizar;
@@ -1527,8 +1535,9 @@ function render(){
             }
 
             ${
-                /* antes de chegar no local: pode cancelar a reserva */
-                Cobranca.aguardandoChegada(reserva.status)
+                /* Finalizar fica só no checkout; aqui só cancela enquanto ainda dá reembolso */
+                (Cobranca.aguardandoChegada(reserva.status) ||
+                    (reserva.status === "Ativa" && !finalizar))
                     ? `
 
             <button
@@ -1539,6 +1548,25 @@ function render(){
                 <i class="fa-solid fa-xmark"></i>
 
                 Cancelar reserva
+
+            </button>
+
+            `
+                    : ""
+            }
+
+            ${
+                reserva.status === "Ativa"
+                    ? `
+
+            <button
+                class="extend visualizar"
+                type="button"
+                onclick="visualizarReservaAtiva('${item.id}')">
+
+                <i class="fa-solid fa-eye"></i>
+
+                Visualizar
 
             </button>
 
@@ -1577,8 +1605,8 @@ function render(){
 /*
  * Quando o tempo contratado de alguma reserva
  * acabar, busca os dados de novo no servidor:
- * o botão "Cancelar" vira "Finalizar" sozinho,
- * sem a pessoa precisar atualizar a página.
+ * o "Cancelar" some e fica o caminho pelo
+ * Visualizar → checkout, sem atualizar a página.
  */
 
 let agendaVencimento = null;
@@ -2820,6 +2848,15 @@ btnProrrogar.addEventListener(
 });
 
 
+function visualizarReservaAtiva(idReservaCli){
+
+    window.location.href =
+        "TelaCheckoutEncerrar.html?id=" +
+        encodeURIComponent(idReservaCli);
+
+}
+
+
 function atualizarBotaoProrrogar(){
 
     const ativa =
@@ -2838,10 +2875,31 @@ function atualizarBotaoProrrogar(){
         document.querySelector(".rail-acoes");
 
 
-    // quem já entrou na vaga não altera a chegada
+    // quem já entrou na vaga: troca "adiar" por "visualizar"
     if(blocoAcoes){
 
-        blocoAcoes.hidden = vagaOcupada;
+        blocoAcoes.hidden = false;
+
+    }
+
+
+    if(btnVisualizarAtiva){
+
+        btnVisualizarAtiva.hidden = !vagaOcupada;
+
+        if(vagaOcupada){
+
+            btnVisualizarAtiva.onclick = () =>
+                visualizarReservaAtiva(ativa.id);
+
+        }
+
+    }
+
+
+    if(btnProrrogar){
+
+        btnProrrogar.hidden = vagaOcupada;
 
     }
 
