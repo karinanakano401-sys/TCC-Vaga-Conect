@@ -5,4 +5,8 @@ node_modules
 /src/generated/prisma
 
 # Pedidos de adiamento de chegada (dados de execucao)
+<<<<<<< HEAD
 /data/
+=======
+/data/
+>>>>>>> b4bdba8a5dc0501a7394d0798868421282f8843e
